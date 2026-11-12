@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { assignTasks, deleteTask, updateTask } from "@/app/actions/admin";
 import { AdminTaskItem, TaskAssignForm } from "@/components/AdminTasks";
 import { Empty, PageHeader, StatCard } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
@@ -63,7 +64,7 @@ export default async function TasksPage({
 
       <div className="card mb-8 p-5">
         <h2 className="mb-4 text-lg font-bold">Yeni görev ata</h2>
-        <TaskAssignForm targets={targets} />
+        <TaskAssignForm targets={targets} action={assignTasks} />
       </div>
 
       <div className="mb-4 flex flex-wrap gap-2">
@@ -86,6 +87,8 @@ export default async function TasksPage({
                 <AdminTaskItem
                   key={t.id}
                   task={t}
+                  updateTask={updateTask}
+                  deleteTask={deleteTask}
                   owner={
                     <>
                       <span className="font-semibold text-navy-800">{m?.fullName ?? "?"}</span> · {teamById.get(t.teamId)?.title}

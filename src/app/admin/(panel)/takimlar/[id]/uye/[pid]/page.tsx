@@ -1,112 +1,11 @@
 import { notFound } from "next/navigation";
-import { deleteMember, updateMember } from "@/app/actions/admin";
-import { AdminTaskItem, TaskAssignForm } from "@/components/AdminTasks";
-import { ConfirmForm } from "@/components/forms";
-import { MemberEditForm } from "@/components/MemberEditForm";
-import { AbsenceBadge, PageHeader, RateBar, StatCard, StatusDot } from "@/components/ui";
-import { requireAdmin } from "@/lib/auth";
-import { readDb } from "@/lib/db";
-import { formatDate, memberStats, pct, sessionsOf, taskSummary, tasksOfMember } from "@/lib/stats";
-import { UNIT_LABELS } from "@/lib/types";
+import { MemberDetail } from "@/components/team/MemberDetail";
+import { loadAdminTeam } from "../../scope";
 
-export default async function MemberPage({ params }: { params: Promise<{ id: string; pid: string }> }) {
-  await requireAdmin();
+export default async function AdminMemberPage({ params }: { params: Promise<{ id: string; pid: string }> }) {
   const { id, pid } = await params;
-  const db = await readDb();
-  const team = db.teams.find((w) => w.id === id);
-  const p = db.members.find((x) => x.id === pid && x.teamId === id);
-  if (!team || !p) notFound();
-  const sessions = sessionsOf(db, id);
-  const stats = memberStats(sessions, p.id);
-  const tasks = tasksOfMember(db, p.id);
-  const ts = taskSummary(tasks);
-
-  return (
-    <>
-      <PageHeader
-        back={{ href: `/admin/takimlar/${id}`, label: team.title }}
-        title={p.fullName}
-        subtitle={[UNIT_LABELS[p.unit], p.studentNo, p.department, p.email, p.phone].filter(Boolean).join(" · ") || "Ek bilgi girilmemiş"}
-      />
-
-      <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Geldi" value={stats.present} hint="hafta" />
-        <StatCard label="Gelmedi" value={<span className={stats.absent > team.absenceLimit ? "text-red-600" : ""}>{stats.absent}</span>} hint={`sınır: ${team.absenceLimit}`} />
-        <StatCard label="İzinli" value={stats.excused} />
-        <StatCard accent label="Katılım" value={pct(stats.rate)} />
-      </div>
-
-      <div className="card mb-8 p-5">
-        <h2 className="mb-1 text-lg font-bold">Uygulama planındaki görevi</h2>
-        <p className="text-sm text-navy-700/80">{p.duty || <span className="italic text-navy-700/40">Görev girilmemiş</span>}</p>
-      </div>
-
-      <div className="card mb-8 p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-bold">Görevler</h2>
-          <span className="text-sm text-navy-700/70">
-            {ts.pending} bekleyen · {ts.inProgress} devam eden · {ts.done} tamamlanan · ortalama {pct(ts.progress)}
-          </span>
-        </div>
-        {tasks.length === 0 ? (
-          <p className="mb-4 text-sm text-navy-700/60">Bu üyeye henüz görev atanmadı.</p>
-        ) : (
-          <ul className="mb-4 divide-y divide-navy-100">
-            {tasks.map((t) => (
-              <AdminTaskItem key={t.id} task={t} />
-            ))}
-          </ul>
-        )}
-        <details>
-          <summary className="cursor-pointer text-sm font-semibold text-accent-700">Yeni görev ata</summary>
-          <div className="mt-4"><TaskAssignForm fixedTarget={`member:${p.id}`} /></div>
-        </details>
-        {!p.studentNo && (
-          <p className="mt-4 rounded-lg border border-accent-400 bg-accent-300/20 px-3 py-2 text-sm">
-            Öğrenci numarası girilmemiş; üye panele giriş yapabilmek için numara gereklidir.
-          </p>
-        )}
-      </div>
-
-      <div className="card mb-8 p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-bold">Hafta hafta katılım ve notlar</h2>
-          <div className="flex items-center gap-4">
-            <RateBar rate={stats.rate} />
-            <AbsenceBadge count={stats.absent} limit={team.absenceLimit} />
-          </div>
-        </div>
-        {sessions.length === 0 ? (
-          <p className="text-sm text-navy-700/60">Henüz rapor girilmedi.</p>
-        ) : (
-          <ul className="divide-y divide-navy-100">
-            {[...sessions].reverse().map((s) => (
-              <li key={s.id} className="flex items-start gap-3 py-2 text-sm">
-                <StatusDot status={s.attendance[p.id]} />
-                <div className="min-w-0">
-                  <span className="font-semibold">{s.week}. hafta</span>{" "}
-                  <span className="text-xs text-navy-700/60">{formatDate(s.date)}{s.topic ? ` · ${s.topic}` : ""}</span>
-                  <div className="text-navy-700/80">{s.notes?.[p.id] || <span className="italic text-navy-700/40">Not girilmemiş</span>}</div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
-        <div className="card p-5">
-          <h2 className="mb-4 text-lg font-bold">Bilgileri düzenle</h2>
-          <MemberEditForm member={p} action={updateMember} />
-        </div>
-        <div className="card h-fit p-5">
-          <h2 className="mb-1 text-lg font-bold text-red-700">Üyeyi sil</h2>
-          <p className="mb-4 text-sm text-navy-700/60">Kişi bu takımdan silinir ve bu takımdaki rapor kayıtları da silinir. Diğer takımlar etkilenmez.</p>
-          <ConfirmForm action={deleteMember} hidden={{ id: p.id, redirect: "1" }} message={`${p.fullName} silinsin mi?`}>
-            Üyeyi sil
-          </ConfirmForm>
-        </div>
-      </div>
-    </>
-  );
+  const { db, team, scope } = await loadAdminTeam(id);
+  const member = db.members.find((m) => m.id === pid && m.teamId === team.id);
+  if (!member) notFound();
+  return <MemberDetail db={db} team={team} member={member} scope={scope} />;
 }

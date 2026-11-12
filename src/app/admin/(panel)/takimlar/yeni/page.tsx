@@ -1,11 +1,17 @@
 import { createTeam } from "@/app/actions/admin";
 import { ActionForm, SubmitButton } from "@/components/forms";
+import { AdvisorPicker } from "@/components/AdvisorPicker";
 import { MembersInput } from "@/components/MembersInput";
 import { PageHeader } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
+import { readDb } from "@/lib/db";
+import { advisorLabel } from "@/lib/types";
 
 export default async function NewTeamPage() {
   await requireAdmin();
+  const advisors = (await readDb()).advisors
+    .map((a) => ({ id: a.id, label: advisorLabel(a) }))
+    .sort((a, b) => a.label.localeCompare(b.label, "tr"));
   return (
     <>
       <PageHeader
@@ -27,10 +33,6 @@ export default async function NewTeamPage() {
               <input id="captainName" name="captainName" className="input" maxLength={100} />
             </div>
             <div>
-              <label className="label" htmlFor="advisorName">Danışman hoca</label>
-              <input id="advisorName" name="advisorName" className="input" maxLength={100} />
-            </div>
-            <div>
               <label className="label" htmlFor="category">Teknofest yarışma kategorisi</label>
               <input id="category" name="category" className="input" maxLength={120} />
             </div>
@@ -50,7 +52,12 @@ export default async function NewTeamPage() {
         </div>
 
         <div className="card p-5">
-          <h2 className="mb-4 text-lg font-bold">2. Üyeler</h2>
+          <h2 className="mb-4 text-lg font-bold">2. Danışman hoca</h2>
+          <AdvisorPicker advisors={advisors} />
+        </div>
+
+        <div className="card p-5">
+          <h2 className="mb-4 text-lg font-bold">3. Üyeler</h2>
           <MembersInput initialRows={3} />
         </div>
 

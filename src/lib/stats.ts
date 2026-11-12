@@ -59,54 +59,25 @@ export function teamStats(db: Database, w: Team): TeamStats {
   };
 }
 
-export interface PersonOverview {
-  /** Aynı kişiyi takımlar arasında eşleştiren anahtar (öğrenci no, yoksa e-posta). */
-  key: string;
-  /** Kişinin en son girilen bilgileri. */
-  person: Member;
-  entries: { member: Member; team: Team; stats: MemberStats }[];
-  totalAbsences: number;
-  totalExcused: number;
-  overLimit: boolean;
-}
-
-/**
- * Tüm üyeleri kişi bazında gruplar. Aynı öğrenci numarası (numara yoksa
- * aynı e-posta) birden fazla takımda geçiyorsa tek kişi olarak gösterilir.
- */
-export function personOverviews(db: Database): PersonOverview[] {
-  const teams = new Map(db.teams.map((w) => [w.id, w]));
-  const sessionsByTeam = new Map(db.teams.map((w) => [w.id, sessionsOf(db, w.id)]));
-  const groups = new Map<string, PersonOverview>();
-
-  for (const member of db.members) {
-    const team = teams.get(member.teamId);
-    if (!team) continue;
-    const key = member.studentNo
-      ? `no:${member.studentNo}`
-      : member.email
-        ? `mail:${member.email.toLowerCase()}`
-        : `id:${member.id}`;
-    const stats = memberStats(sessionsByTeam.get(team.id) ?? [], member.id);
-    let g = groups.get(key);
-    if (!g) {
-      g = { key, person: member, entries: [], totalAbsences: 0, totalExcused: 0, overLimit: false };
-      groups.set(key, g);
-    }
-    if (member.createdAt > g.person.createdAt) g.person = member;
-    g.entries.push({ member, team, stats });
-    g.totalAbsences += stats.absent;
-    g.totalExcused += stats.excused;
-    if (stats.absent > team.absenceLimit) g.overLimit = true;
-  }
-  return [...groups.values()];
-}
-
 export const pct = (rate: number) => `%${Math.round(rate * 100)}`;
 
 export function formatDate(iso: string): string {
   const [y, m, d] = iso.slice(0, 10).split("-");
   return `${d}.${m}.${y}`;
+}
+
+/** ISO zamanından bu yana geçen tam gün sayısı. */
+export const daysSince = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000));
+
+/** "bugün", "dün", "5 gün önce", "3 hafta önce" gibi kısa göreli zaman; boşsa "hiç". */
+export function timeAgo(iso: string | undefined): string {
+  if (!iso) return "hiç";
+  const d = daysSince(iso);
+  if (d === 0) return "bugün";
+  if (d === 1) return "dün";
+  if (d < 14) return `${d} gün önce`;
+  if (d < 60) return `${Math.floor(d / 7)} hafta önce`;
+  return formatDate(iso);
 }
 
 /** İstanbul saatine göre bugünün tarihi (YYYY-MM-DD). */
@@ -189,3 +160,65 @@ export const tasksOfMember = (db: Database, memberId: string): Task[] =>
 
 export const tasksOfTeam = (db: Database, teamId: string): Task[] =>
   sortTasks(db.tasks.filter((t) => t.teamId === teamId));
+
+/* ------------------------------------------------------------------ */
+/* Takım sağlığı ve danışman durumu                                    */
+/* ------------------------------------------------------------------ */
+
+/** Bu kadar günden uzun süredir rapor girilmediyse takım "dikkat" durumuna geçer. */
+export const REPORT_STALE_DAYS = 10;
+
+export interface TeamHealth {
+  team: Team;
+  stats: TeamStats;
+  tasks: TaskSummary;
+  lastReportAt?: string;
+  /** Hiç rapor yok veya son rapor eski. */
+  stale: boolean;
+  /** Kısa uyarı metinleri (boşsa takım yolunda). */
+  alerts: string[];
+}
+
+export function teamHealth(db: Database, team: Team): TeamHealth {
+  const stats = teamStats(db, team);
+  const tasks = taskSummary(tasksOfTeam(db, team.id));
+  const lastReportAt = sessionsOf(db, team.id).reduce<string | undefined>((m, s) => (!m || s.updatedAt > m ? s.updatedAt : m), undefined);
+  const stale = !lastReportAt || daysSince(lastReportAt) > REPORT_STALE_DAYS;
+  const alerts: string[] = [];
+  if (stats.memberCount === 0) alerts.push("üye yok");
+  if (!lastReportAt) alerts.push("rapor girilmedi");
+  else if (stale) alerts.push(`${daysSince(lastReportAt)} gündür rapor yok`);
+  if (stats.overLimit) alerts.push(`${stats.overLimit} üye sınırı aştı`);
+  return { team, stats, tasks, lastReportAt, stale, alerts };
+}
+
+export interface AdvisorStatus {
+  teams: TeamHealth[];
+  memberCount: number;
+  openTasks: number;
+  overLimit: number;
+  /** Raporu gecikmiş/hiç girilmemiş takım sayısı. */
+  staleTeams: number;
+  /** Rapor girilmiş takımların ortalama katılımı; hiç yoksa undefined. */
+  rate?: number;
+  /** Uyarısı olan takım var mı? */
+  needsAttention: boolean;
+}
+
+/** Danışmanın aktif takımlarının özeti (admin genel bakışında). */
+export function advisorStatus(db: Database, advisorId: string): AdvisorStatus {
+  const teams = db.teams
+    .filter((t) => t.advisorId === advisorId && !t.archived)
+    .sort((a, b) => a.title.localeCompare(b.title, "tr"))
+    .map((t) => teamHealth(db, t));
+  const rated = teams.filter((h) => h.stats.sessionCount > 0);
+  return {
+    teams,
+    memberCount: teams.reduce((n, h) => n + h.stats.memberCount, 0),
+    openTasks: teams.reduce((n, h) => n + h.tasks.pending + h.tasks.inProgress, 0),
+    overLimit: teams.reduce((n, h) => n + h.stats.overLimit, 0),
+    staleTeams: teams.filter((h) => h.stale).length,
+    rate: rated.length ? rated.reduce((n, h) => n + h.stats.rate, 0) / rated.length : undefined,
+    needsAttention: teams.some((h) => h.alerts.length > 0),
+  };
+}

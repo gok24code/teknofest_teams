@@ -45,7 +45,8 @@ export function ActionForm({
 
 export function FormMessage({ state }: { state: FormState }) {
   if (!state) return null;
-  if (state.secret) return <SecretMessage text={state.ok ?? ""} secret={state.secret} />;
+  if (state.secrets?.length) return <SecretMessage text={state.ok ?? ""} secrets={state.secrets} />;
+  if (state.secret) return <SecretMessage text={state.ok ?? ""} secrets={[{ label: "", value: state.secret }]} />;
   return state.error ? (
     <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
       {state.error}
@@ -106,12 +107,23 @@ export function ConfirmForm({
   );
 }
 
-function SecretMessage({ text, secret }: { text: string; secret: string }) {
-  const [copied, setCopied] = useState(false);
+function SecretMessage({ text, secrets }: { text: string; secrets: { label: string; value: string }[] }) {
   return (
     <div role="status" className="mt-3 rounded-lg border border-accent-400 bg-accent-300/20 p-3 text-sm text-navy-900">
       <p>{text}</p>
-      <div className="mt-2 flex items-center gap-2">
+      {secrets.map((s, i) => (
+        <SecretRow key={i} label={s.label} secret={s.value} />
+      ))}
+    </div>
+  );
+}
+
+function SecretRow({ label, secret }: { label: string; secret: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="mt-2">
+      {label && <div className="mb-1 text-xs font-semibold text-navy-700">{label}</div>}
+      <div className="flex items-center gap-2">
         <code className="flex-1 rounded-md bg-navy-900 px-3 py-2 font-mono text-base tracking-wider text-accent-300 select-all">{secret}</code>
         <button
           type="button"

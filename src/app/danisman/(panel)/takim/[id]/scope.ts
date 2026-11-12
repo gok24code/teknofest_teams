@@ -1,0 +1,40 @@
+import "server-only";
+import { cache } from "react";
+import {
+  advisorAddMembers,
+  advisorAssignTasks,
+  advisorDeleteMember,
+  advisorDeleteSession,
+  advisorDeleteTask,
+  advisorResetCaptainPassword,
+  advisorResetMemberPassword,
+  advisorSaveSession,
+  advisorUpdateMember,
+  advisorUpdateTask,
+} from "@/app/actions/advisor";
+import { requireAdvisorTeam } from "@/lib/auth";
+import type { TeamScope } from "@/lib/team-scope";
+
+export const advisorTeamScope = (teamId: string): TeamScope => ({
+  role: "advisor",
+  base: `/danisman/takim/${teamId}`,
+  csvHref: `/danisman/csv/${teamId}`,
+  actions: {
+    addMembers: advisorAddMembers,
+    updateMember: advisorUpdateMember,
+    deleteMember: advisorDeleteMember,
+    assignTasks: advisorAssignTasks,
+    updateTask: advisorUpdateTask,
+    deleteTask: advisorDeleteTask,
+    saveSession: advisorSaveSession,
+    deleteSession: advisorDeleteSession,
+    resetCaptainPassword: advisorResetCaptainPassword,
+    resetMemberPassword: advisorResetMemberPassword,
+  },
+});
+
+/** Danışmanın kendi takımını yükler; başka takımsa 404 (layout ve sayfa aynı istekte tek okuma yapar). */
+export const loadAdvisorTeam = cache(async (teamId: string) => {
+  const { db, team, teams, advisor } = await requireAdvisorTeam(teamId);
+  return { db, team, teams, advisor, scope: advisorTeamScope(team.id) };
+});

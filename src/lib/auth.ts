@@ -2,9 +2,9 @@ import "server-only";
 import { createHash, timingSafeEqual } from "crypto";
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { cookies, headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getOrCreateSigningSecret, mutateAdminSessions, newId, now, readAdminSessions, readDb } from "./db";
-import type { Member, Team } from "./types";
+import type { Advisor, Database, Member, Team } from "./types";
 
 /* ------------------------------------------------------------------ */
 /* Ortak                                                               */
@@ -14,13 +14,18 @@ const ISSUER = "tts";
 const ADMIN_AUD = "tts-admin";
 const CAPTAIN_AUD = "tts-captain";
 const MEMBER_AUD = "tts-member";
+const ADVISOR_AUD = "tts-advisor";
 
 const ADMIN_COOKIE = "tts_admin";
 const CAPTAIN_COOKIE = "tts_kaptan";
 const MEMBER_COOKIE = "tts_uye";
+const ADVISOR_COOKIE = "tts_danisman";
 
 /** Tarayıcıların izin verdiği en uzun çerez ömrü (400 gün). */
 const CAPTAIN_COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
+
+/** Danışman oturumu 30 gün sürer (danışmanın yetkisi kaptandan geniştir). */
+const ADVISOR_SESSION_SECONDS = 30 * 24 * 60 * 60;
 
 const secure = () => process.env.NODE_ENV === "production";
 
@@ -218,4 +223,61 @@ export async function requireMember() {
 
 export async function destroyMemberSession(): Promise<void> {
   (await cookies()).delete(MEMBER_COOKIE);
+}
+
+/* ------------------------------------------------------------------ */
+/* Danışman: kendi hesabı; şifre değişince veya hesap silinince düşer  */
+/* ------------------------------------------------------------------ */
+
+export async function createAdvisorSession(advisor: Advisor): Promise<void> {
+  const token = await new SignJWT({ aid: advisor.id, v: advisor.passwordVersion })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuer(ISSUER)
+    .setAudience(ADVISOR_AUD)
+    .setIssuedAt()
+    .setExpirationTime(`${ADVISOR_SESSION_SECONDS}s`)
+    .sign(await secretKey());
+
+  (await cookies()).set(ADVISOR_COOKIE, token, {
+    httpOnly: true,
+    secure: secure(),
+    sameSite: "lax",
+    path: "/danisman",
+    maxAge: ADVISOR_SESSION_SECONDS,
+  });
+}
+
+/** Danışmanın sorumlu olduğu, arşivlenmemiş takımlar (ada göre sıralı). */
+export function advisorTeams(db: Database, advisorId: string): Team[] {
+  return db.teams
+    .filter((t) => t.advisorId === advisorId && !t.archived)
+    .sort((a, b) => a.title.localeCompare(b.title, "tr"));
+}
+
+/** Danışman oturumunun bağlı olduğu danışmanı ve takımlarını döner; geçersizse `null`. */
+export async function getAdvisor() {
+  const payload = await verify((await cookies()).get(ADVISOR_COOKIE)?.value, ADVISOR_AUD);
+  if (!payload || typeof payload.aid !== "string" || typeof payload.v !== "number") return null;
+  const db = await readDb();
+  const advisor = db.advisors.find((a) => a.id === payload.aid);
+  if (!advisor || advisor.passwordVersion !== payload.v) return null;
+  return { advisor, teams: advisorTeams(db, advisor.id), db };
+}
+
+export async function requireAdvisor() {
+  const result = await getAdvisor();
+  if (!result) redirect("/danisman/giris");
+  return result;
+}
+
+/** Danışmanın kendi takımı değilse 404 döner; başka takımın varlığı da sızdırılmaz. */
+export async function requireAdvisorTeam(teamId: string) {
+  const result = await requireAdvisor();
+  const team = result.teams.find((t) => t.id === teamId);
+  if (!team) notFound();
+  return { ...result, team };
+}
+
+export async function destroyAdvisorSession(): Promise<void> {
+  (await cookies()).delete({ name: ADVISOR_COOKIE, path: "/danisman" });
 }

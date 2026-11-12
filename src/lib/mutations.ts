@@ -2,7 +2,17 @@ import "server-only";
 import { randomInt } from "crypto";
 import { newId, now } from "./db";
 import { str } from "./forms";
-import { isUnit, type AttendanceStatus, type Database, type SaveSessionInput, type Task, type Unit } from "./types";
+import {
+  isUnit,
+  type Activity,
+  type Advisor,
+  type AttendanceStatus,
+  type Database,
+  type ReportAuthor,
+  type SaveSessionInput,
+  type Task,
+  type Unit,
+} from "./types";
 
 export type { SaveSessionInput };
 
@@ -12,12 +22,12 @@ export class UserError extends Error {}
 /**
  * Bir haftanın raporunu (katılım + üye notları) oluşturur veya günceller.
  * `allowed` dışındaki durumlar yok sayılır; kaptan yalnızca Var/Yok girebilir,
- * yönetimin girdiği "İzinli" kayıtları kaptan düzenlemesinde korunur.
+ * yönetimin/danışmanın girdiği "İzinli" kayıtları kaptan düzenlemesinde korunur.
  */
 export function saveSessionIn(
   db: Database,
   input: SaveSessionInput,
-  by: "admin" | "captain",
+  by: ReportAuthor,
 ): string {
   const team = db.teams.find((w) => w.id === input.teamId);
   if (!team) throw new UserError("Takım bulunamadı.");
@@ -35,7 +45,7 @@ export function saveSessionIn(
     throw new UserError(`${week}. haftanın raporu zaten girilmiş. Düzenlemek için o haftayı açın.`);
   }
 
-  const allowed: AttendanceStatus[] = by === "admin" ? ["present", "absent", "excused"] : ["present", "absent"];
+  const allowed: AttendanceStatus[] = by === "captain" ? ["present", "absent"] : ["present", "absent", "excused"];
   const attendance: Record<string, AttendanceStatus> = {};
   for (const { id: sid } of db.members.filter((p) => p.teamId === team.id)) {
     const prev = existing?.attendance[sid];
@@ -218,6 +228,14 @@ export function generatePassword(length = 10): string {
   return out;
 }
 
+/** Formdan gelen şifreyi alır; boşsa güçlü bir şifre üretir. */
+export function passwordFrom(fd: FormData, field = "password"): string {
+  const custom = str(fd, field, 200);
+  if (!custom) return generatePassword();
+  if (custom.length < 8) throw new UserError("Şifre en az 8 karakter olmalı (boş bırakırsanız otomatik üretilir).");
+  return custom;
+}
+
 /* ------------------------------------------------------------------ */
 /* Görevler                                                            */
 /* ------------------------------------------------------------------ */
@@ -289,4 +307,106 @@ export function reportTaskIn(
   task.completionNote = note || undefined;
   task.updatedAt = t;
   return task;
+}
+
+/* ------------------------------------------------------------------ */
+/* Danışmanlar                                                         */
+/* ------------------------------------------------------------------ */
+
+export interface AdvisorInput {
+  fullName: string;
+  title?: string;
+  email?: string;
+  phone?: string;
+}
+
+export function validateAdvisor(input: AdvisorInput): AdvisorInput {
+  const fullName = (input.fullName ?? "").trim().replace(/\s+/g, " ").slice(0, 100);
+  if (!fullName) throw new UserError("Danışman adı zorunludur.");
+  const email = clean(input.email, 120);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new UserError(`Geçersiz e-posta: ${email}`);
+  return { fullName, title: clean(input.title, 60), email, phone: clean(input.phone, 30) };
+}
+
+/** Danışman formundaki alanları okuyup doğrular. */
+export function advisorFromForm(fd: FormData): AdvisorInput {
+  return validateAdvisor({
+    fullName: str(fd, "fullName", 100),
+    title: str(fd, "advisorTitle", 60),
+    email: str(fd, "email", 120),
+    phone: str(fd, "phone", 30),
+  });
+}
+
+/** Girişte danışmanlar adla seçildiğinden aynı adlı iki danışman olmasın. */
+function assertUniqueAdvisor(db: Database, fullName: string, exceptId?: string) {
+  const n = normalizeName(fullName);
+  if (db.advisors.some((a) => a.id !== exceptId && normalizeName(a.fullName) === n)) {
+    throw new UserError("Bu adla kayıtlı bir danışman zaten var.");
+  }
+}
+
+export function createAdvisorIn(db: Database, data: AdvisorInput, passwordHash: string): Advisor {
+  assertUniqueAdvisor(db, data.fullName);
+  const advisor: Advisor = { id: newId(), ...data, passwordHash, passwordVersion: 1, createdAt: now() };
+  db.advisors.push(advisor);
+  return advisor;
+}
+
+export function updateAdvisorIn(db: Database, advisorId: string, data: AdvisorInput) {
+  const a = db.advisors.find((x) => x.id === advisorId);
+  if (!a) throw new UserError("Danışman bulunamadı.");
+  assertUniqueAdvisor(db, data.fullName, advisorId);
+  Object.assign(a, { title: undefined, email: undefined, phone: undefined }, data);
+}
+
+/** Danışmanın sorumlu olduğu takımları `teamIds` olarak belirler (diğer takımlardan çıkarır). */
+export function setAdvisorTeams(db: Database, advisorId: string, teamIds: string[]) {
+  if (!db.advisors.some((a) => a.id === advisorId)) throw new UserError("Danışman bulunamadı.");
+  const wanted = new Set(teamIds);
+  for (const t of db.teams) {
+    if (wanted.has(t.id)) t.advisorId = advisorId;
+    else if (t.advisorId === advisorId) t.advisorId = undefined;
+  }
+}
+
+/** Takımın danışmanını belirler; boş id danışmanı kaldırır. */
+export function setTeamAdvisor(db: Database, teamId: string, advisorId: string | undefined) {
+  const t = db.teams.find((x) => x.id === teamId);
+  if (!t) throw new UserError("Takım bulunamadı.");
+  if (advisorId && !db.advisors.some((a) => a.id === advisorId)) throw new UserError("Danışman bulunamadı.");
+  t.advisorId = advisorId || undefined;
+}
+
+export function setAdvisorPassword(db: Database, advisorId: string, passwordHash: string) {
+  const a = db.advisors.find((x) => x.id === advisorId);
+  if (!a) throw new UserError("Danışman bulunamadı.");
+  a.passwordHash = passwordHash;
+  a.passwordVersion++;
+}
+
+/** Danışmanı siler; takımları danışmansız kalır (takım verisi silinmez). */
+export function removeAdvisor(db: Database, advisorId: string) {
+  db.advisors = db.advisors.filter((a) => a.id !== advisorId);
+  for (const t of db.teams) if (t.advisorId === advisorId) t.advisorId = undefined;
+}
+
+/* ------------------------------------------------------------------ */
+/* Aktivite kaydı                                                      */
+/* ------------------------------------------------------------------ */
+
+const MAX_ACTIVITY = 1000;
+
+/**
+ * Değişikliği aktivite kaydına ekler. Aynı `mutateDb` çağrısı içinde
+ * kullanılır; yeniden denemede taze veriye eklendiği için tekrar çalışması güvenlidir.
+ */
+export function logActivity(db: Database, entry: Omit<Activity, "id" | "at">) {
+  const at = now();
+  db.activity.push({ id: newId(), at, ...entry, text: entry.text.slice(0, 300) });
+  if (db.activity.length > MAX_ACTIVITY) db.activity.splice(0, db.activity.length - MAX_ACTIVITY);
+  if (entry.actor === "advisor" && entry.actorId) {
+    const a = db.advisors.find((x) => x.id === entry.actorId);
+    if (a) a.lastActiveAt = at;
+  }
 }

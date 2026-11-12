@@ -1,5 +1,4 @@
-import { assignTasks, deleteTask, updateTask } from "@/app/actions/admin";
-import type { FormState } from "@/lib/forms";
+import type { FormAction, VoidAction } from "@/lib/team-scope";
 import { formatDate } from "@/lib/stats";
 import { TASK_STATUS_LABELS, taskStatus, type Task } from "@/lib/types";
 import { ActionForm, ConfirmForm, SubmitButton } from "./forms";
@@ -11,11 +10,11 @@ import { ActionForm, ConfirmForm, SubmitButton } from "./forms";
 export function TaskAssignForm({
   targets,
   fixedTarget,
-  action = assignTasks,
+  action,
 }: {
   targets?: { value: string; label: string }[];
   fixedTarget?: string;
-  action?: (state: FormState, fd: FormData) => Promise<FormState>;
+  action: FormAction;
 }) {
   return (
     <ActionForm action={action} resetOnSuccess className="grid gap-4 sm:grid-cols-2">
@@ -45,8 +44,18 @@ export function TaskAssignForm({
   );
 }
 
-/** Yönetim görünümü: görev, üyenin bildirdiği ilerleme/not ve düzenle/sil. */
-export function AdminTaskItem({ task, owner }: { task: Task; owner?: React.ReactNode }) {
+/** Yönetim/danışman görünümü: görev, üyenin bildirdiği ilerleme/not ve düzenle/sil. */
+export function AdminTaskItem({
+  task,
+  owner,
+  updateTask,
+  deleteTask,
+}: {
+  task: Task;
+  owner?: React.ReactNode;
+  updateTask: FormAction;
+  deleteTask: VoidAction;
+}) {
   const status = taskStatus(task);
   const bar = task.done ? "bg-emerald-500" : "bg-accent-500";
   return (

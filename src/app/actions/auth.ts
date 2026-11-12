@@ -5,13 +5,15 @@ import { redirect } from "next/navigation";
 import {
   checkAdminPassword,
   createAdminSession,
+  createAdvisorSession,
   createCaptainSession,
   createMemberSession,
   destroyAdminSession,
+  destroyAdvisorSession,
   destroyCaptainSession,
   destroyMemberSession,
 } from "@/lib/auth";
-import { readDb } from "@/lib/db";
+import { mutateDb, now, readDb } from "@/lib/db";
 import { str, type FormState } from "@/lib/forms";
 import { clearFailures, clientIp, lockedMinutes, recordFailure } from "@/lib/ratelimit";
 
@@ -71,6 +73,36 @@ export async function memberLogin(_: FormState, fd: FormData): Promise<FormState
 export async function memberLogout(): Promise<void> {
   await destroyMemberSession();
   redirect("/uye/giris");
+}
+
+export async function advisorLogin(_: FormState, fd: FormData): Promise<FormState> {
+  const key = `danisman:${await clientIp()}`;
+  const locked = await lockedMinutes(key);
+  if (locked) return { error: lockedMessage(locked) };
+
+  const advisorId = str(fd, "advisor");
+  const password = str(fd, "password", 200);
+  const db = await readDb();
+  const advisor = db.advisors.find((a) => a.id === advisorId);
+  const ok = await bcrypt.compare(password, advisor?.passwordHash ?? DUMMY_HASH);
+
+  if (!advisor || !ok) {
+    await recordFailure(key);
+    return { error: "Danışman veya şifre hatalı." };
+  }
+  await clearFailures(key);
+  const t = now();
+  await mutateDb((d) => {
+    const a = d.advisors.find((x) => x.id === advisor.id);
+    if (a) a.lastLoginAt = t;
+  });
+  await createAdvisorSession(advisor);
+  redirect("/danisman");
+}
+
+export async function advisorLogout(): Promise<void> {
+  await destroyAdvisorSession();
+  redirect("/danisman/giris");
 }
 
 export async function adminLogin(_: FormState, fd: FormData): Promise<FormState> {

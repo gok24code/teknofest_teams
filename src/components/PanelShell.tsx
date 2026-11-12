@@ -1,4 +1,3 @@
-import { adminLogout as logout } from "@/app/actions/auth";
 import { Logo, UniversityLogo } from "./Logo";
 import { NavLinks } from "./NavLinks";
 
@@ -6,11 +5,14 @@ export function PanelShell({
   title,
   user,
   links,
+  logout,
   children,
 }: {
   title: string;
   user: string;
   links: { href: string; label: string; exact?: boolean }[];
+  /** Çıkış sunucu aksiyonu (rolün kendi çıkışı). */
+  logout: () => Promise<void>;
   children: React.ReactNode;
 }) {
   return (

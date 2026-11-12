@@ -8,18 +8,26 @@ import { mutateAdminSessions, mutateDb, newId, now } from "@/lib/db";
 import { int, str, type FormState } from "@/lib/forms";
 import {
   addMembers,
+  advisorFromForm,
   assignTasksIn,
-  generatePassword,
+  createAdvisorIn,
+  passwordFrom,
   memberFromForm,
   normalizeName,
   parseMembersJson,
+  removeAdvisor,
   removeMember,
   removeTaskIn,
   removeTeam,
   saveSessionIn,
+  setAdvisorPassword,
+  setAdvisorTeams,
+  setTeamAdvisor,
+  updateAdvisorIn,
   updateMemberIn,
   updateTaskIn,
   UserError,
+  validateAdvisor,
   type SaveSessionInput,
   type TaskTarget,
 } from "@/lib/mutations";
@@ -27,6 +35,7 @@ import type { Database } from "@/lib/types";
 
 function revalidateAll() {
   revalidatePath("/admin", "layout");
+  revalidatePath("/danisman", "layout");
   revalidatePath("/kaptan", "layout");
   revalidatePath("/uye", "layout");
 }
@@ -45,14 +54,6 @@ async function run(fn: () => Promise<FormState | string | void>): Promise<FormSt
   }
 }
 
-/** Formdan gelen şifreyi alır; boşsa güçlü bir şifre üretir. */
-function passwordFrom(fd: FormData): string {
-  const custom = str(fd, "password", 200);
-  if (!custom) return generatePassword();
-  if (custom.length < 8) throw new UserError("Şifre en az 8 karakter olmalı (boş bırakırsanız otomatik üretilir).");
-  return custom;
-}
-
 function assertUniqueTitle(db: Database, title: string, exceptId?: string) {
   const n = normalizeName(title);
   if (!n) throw new UserError("Takım adı harf veya rakam içermeli.");
@@ -63,23 +64,63 @@ function assertUniqueTitle(db: Database, title: string, exceptId?: string) {
 
 /* ---------------------------- Takımlar ---------------------------- */
 
+/**
+ * AdvisorPicker alanlarını okur: `advisorMode` = "existing" (advisorId),
+ * "new" (newAdvisorName/newAdvisorTitle/advisorPassword) veya "none".
+ * Şifre hash'i mutateDb dışında (yavaş işlem) önceden hesaplanır.
+ */
+async function advisorChoiceFrom(fd: FormData) {
+  const mode = str(fd, "advisorMode", 20);
+  if (mode === "existing") {
+    const existingId = str(fd, "advisorId");
+    if (!existingId) throw new UserError("Listeden bir danışman seçin.");
+    return { existingId };
+  }
+  if (mode === "new") {
+    const data = validateAdvisor({ fullName: str(fd, "newAdvisorName", 100), title: str(fd, "newAdvisorTitle", 60) });
+    const password = passwordFrom(fd, "advisorPassword");
+    return { newAdvisor: { data, password, hash: await bcrypt.hash(password, 12) } };
+  }
+  return {};
+}
+
+type AdvisorChoice = Awaited<ReturnType<typeof advisorChoiceFrom>>;
+
+/** Seçimi veritabanında uygular (gerekirse yeni danışman açar); danışman id'sini döner. */
+function resolveAdvisorChoice(db: Database, choice: AdvisorChoice): string | undefined {
+  if (choice.existingId) {
+    if (!db.advisors.some((a) => a.id === choice.existingId)) throw new UserError("Seçilen danışman bulunamadı.");
+    return choice.existingId;
+  }
+  if (choice.newAdvisor) return createAdvisorIn(db, choice.newAdvisor.data, choice.newAdvisor.hash).id;
+  return undefined;
+}
+
+/**
+ * Takım oluşturur. Danışman: `advisorMode` = "existing" (advisorId seçilir),
+ * "new" (aynı formda yeni danışman hesabı açılır) veya "none".
+ */
 export async function createTeam(_: FormState, fd: FormData): Promise<FormState> {
   return run(async () => {
     const title = str(fd, "title", 120);
     if (!title) throw new UserError("Takım adı zorunludur.");
     const { rows, errors } = parseMembersJson(str(fd, "members", 500_000));
     if (errors.length) throw new UserError(`Üye listesinde hata var — ${errors.slice(0, 5).join(" · ")}`);
+
+    const choice = await advisorChoiceFrom(fd);
+
     const password = passwordFrom(fd);
     const passwordHash = await bcrypt.hash(password, 12);
     const id = newId();
     const { added, skipped } = await mutateDb((db) => {
       assertUniqueTitle(db, title);
+      const advisorId = resolveAdvisorChoice(db, choice);
       db.teams.push({
         id,
         title,
         description: str(fd, "description", 500) || undefined,
         captainName: str(fd, "captainName", 100) || undefined,
-        advisorName: str(fd, "advisorName", 100) || undefined,
+        advisorId,
         category: str(fd, "category", 120) || undefined,
         passwordHash,
         passwordVersion: 1,
@@ -90,9 +131,11 @@ export async function createTeam(_: FormState, fd: FormData): Promise<FormState>
       return addMembers(db, id, rows);
     });
     const dup = skipped.length ? ` (${skipped.length} tekrar eden satır atlandı)` : "";
+    const secrets = [{ label: "Kaptan şifresi", value: password }];
+    if (choice.newAdvisor) secrets.push({ label: `Danışman şifresi (${choice.newAdvisor.data.fullName})`, value: choice.newAdvisor.password });
     return {
-      ok: `“${title}” ${added ? `${added} üyeyle ` : ""}oluşturuldu${dup}. Kaptan girişi için şifre aşağıda; bu şifre bir daha gösterilmeyecek.`,
-      secret: password,
+      ok: `“${title}” ${added ? `${added} üyeyle ` : ""}oluşturuldu${dup}. Şifreler aşağıda; bir daha gösterilmeyecek.`,
+      secrets,
     };
   });
 }
@@ -109,11 +152,30 @@ export async function updateTeam(_: FormState, fd: FormData): Promise<FormState>
       w.title = title;
       w.description = str(fd, "description", 500) || undefined;
       w.captainName = str(fd, "captainName", 100) || undefined;
-      w.advisorName = str(fd, "advisorName", 100) || undefined;
       w.category = str(fd, "category", 120) || undefined;
       w.absenceLimit = int(fd, "absenceLimit", w.absenceLimit, 52);
       w.archived = fd.get("archived") === "on";
     });
+  });
+}
+
+/** Mevcut takımın danışmanını değiştirir: kayıtlı danışman, yeni danışman hesabı veya danışmansız. */
+export async function assignTeamAdvisor(_: FormState, fd: FormData): Promise<FormState> {
+  return run(async () => {
+    const id = str(fd, "id");
+    const choice = await advisorChoiceFrom(fd);
+    const name = await mutateDb((db) => {
+      const advisorId = resolveAdvisorChoice(db, choice);
+      setTeamAdvisor(db, id, advisorId);
+      return db.advisors.find((a) => a.id === advisorId)?.fullName;
+    });
+    if (choice.newAdvisor) {
+      return {
+        ok: `${choice.newAdvisor.data.fullName} için danışman hesabı açıldı ve takıma atandı. Danışman /danisman adresinden adını seçip bu şifreyle girer; şifre bir daha gösterilmeyecek.`,
+        secret: choice.newAdvisor.password,
+      };
+    }
+    return name ? `Danışman ${name} olarak kaydedildi.` : "Takımın danışmanı kaldırıldı.";
   });
 }
 
@@ -186,7 +248,7 @@ export async function deleteMember(fd: FormData): Promise<void> {
     return wid;
   });
   revalidateAll();
-  if (fd.get("redirect") === "1" && teamId) redirect(`/admin/takimlar/${encodeURIComponent(teamId)}`);
+  if (fd.get("redirect") === "1" && teamId) redirect(`/admin/takimlar/${encodeURIComponent(teamId)}/uyeler`);
 }
 
 export async function adminSaveSession(input: SaveSessionInput): Promise<FormState> {
@@ -204,7 +266,65 @@ export async function adminDeleteSession(fd: FormData): Promise<void> {
     db.sessions = db.sessions.filter((s) => s.id !== id);
   });
   revalidateAll();
-  redirect(`/admin/takimlar/${encodeURIComponent(teamId)}`);
+  redirect(`/admin/takimlar/${encodeURIComponent(teamId)}/yoklama`);
+}
+
+/* ------------------------------- Danışmanlar ------------------------------- */
+
+/** Formdaki `teams` checkbox'larından takım id'lerini okur. */
+const teamIdsFrom = (fd: FormData) => fd.getAll("teams").map((v) => String(v)).filter(Boolean).slice(0, 500);
+
+export async function createAdvisor(_: FormState, fd: FormData): Promise<FormState> {
+  return run(async () => {
+    const data = advisorFromForm(fd);
+    const password = passwordFrom(fd);
+    const passwordHash = await bcrypt.hash(password, 12);
+    const teamIds = teamIdsFrom(fd);
+    await mutateDb((db) => {
+      const a = createAdvisorIn(db, data, passwordHash);
+      setAdvisorTeams(db, a.id, teamIds);
+    });
+    return {
+      ok: `${data.fullName} eklendi. Danışman, adını seçip bu şifreyle /danisman adresinden giriş yapacak; şifre bir daha gösterilmeyecek.`,
+      secret: password,
+    };
+  });
+}
+
+export async function updateAdvisor(_: FormState, fd: FormData): Promise<FormState> {
+  return run(async () => {
+    const id = str(fd, "id");
+    const data = advisorFromForm(fd);
+    await mutateDb((db) => updateAdvisorIn(db, id, data));
+  });
+}
+
+export async function updateAdvisorTeams(_: FormState, fd: FormData): Promise<FormState> {
+  return run(async () => {
+    const id = str(fd, "id");
+    const teamIds = teamIdsFrom(fd);
+    await mutateDb((db) => setAdvisorTeams(db, id, teamIds));
+    return "Takım ataması kaydedildi.";
+  });
+}
+
+/** Yeni şifre belirler ve danışmanın tüm açık oturumlarını kapatır. */
+export async function resetAdvisorPassword(_: FormState, fd: FormData): Promise<FormState> {
+  return run(async () => {
+    const id = str(fd, "id");
+    const password = passwordFrom(fd);
+    const passwordHash = await bcrypt.hash(password, 12);
+    await mutateDb((db) => setAdvisorPassword(db, id, passwordHash));
+    return { ok: "Yeni şifre belirlendi, danışmanın açık oturumları kapatıldı. Şifre bir daha gösterilmeyecek.", secret: password };
+  });
+}
+
+export async function deleteAdvisor(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const id = str(fd, "id");
+  await mutateDb((db) => removeAdvisor(db, id));
+  revalidateAll();
+  redirect("/admin/danismanlar");
 }
 
 /* -------------------------------- Görevler -------------------------------- */

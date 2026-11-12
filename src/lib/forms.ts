@@ -3,6 +3,8 @@ export type FormState = {
   ok?: string;
   /** Yalnızca bir kez gösterilecek gizli değer (ör. yeni takım şifresi). */
   secret?: string;
+  /** Birden fazla gizli değer (ör. kaptan + danışman şifresi); her biri bir kez gösterilir. */
+  secrets?: { label: string; value: string }[];
 } | null;
 
 /** Form alanını kırpılmış ve uzunluğu sınırlanmış şekilde okur. */

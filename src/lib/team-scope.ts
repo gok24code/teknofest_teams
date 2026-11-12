@@ -1,0 +1,39 @@
+import type { FormState } from "./forms";
+import type { SaveSessionInput } from "./types";
+
+export type FormAction = (state: FormState, fd: FormData) => Promise<FormState>;
+export type VoidAction = (fd: FormData) => Promise<void>;
+
+/**
+ * Takım içi işlemler. Admin ve danışman panelleri aynı takım bileşenlerini
+ * kullanır; yalnızca bu aksiyonlar (ve yetki kontrolleri) farklıdır.
+ */
+export interface TeamActions {
+  /** fd: teamId, members (JSON) */
+  addMembers: FormAction;
+  /** fd: id + üye alanları */
+  updateMember: FormAction;
+  /** fd: id, redirect="1" ise üyeler sekmesine döner */
+  deleteMember: VoidAction;
+  /** fd: target ("team:<id>" | "member:<id>"), title, description */
+  assignTasks: FormAction;
+  /** fd: id, title, description */
+  updateTask: FormAction;
+  /** fd: id */
+  deleteTask: VoidAction;
+  saveSession: (input: SaveSessionInput) => Promise<FormState>;
+  /** fd: id, teamId */
+  deleteSession: VoidAction;
+  /** fd: id (takım), password */
+  resetCaptainPassword: FormAction;
+  /** fd: id (takım), password */
+  resetMemberPassword: FormAction;
+}
+
+export interface TeamScope {
+  role: "admin" | "advisor";
+  /** Takım sayfasının URL kökü (ör. /admin/takimlar/<id>). */
+  base: string;
+  csvHref: string;
+  actions: TeamActions;
+}

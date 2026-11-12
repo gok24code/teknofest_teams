@@ -35,7 +35,9 @@ export interface Team {
   description?: string;
   /** Yalnızca gösterim amaçlı (ör. "Ahmet Yılmaz"). */
   captainName?: string;
-  /** Takımın danışman hocası (yalnızca gösterim amaçlı). */
+  /** Takımın danışman hesabı (bkz. `Advisor`). */
+  advisorId?: string;
+  /** Eski sürümden kalan serbest metin danışman adı; yalnızca `advisorId` yoksa gösterilir. */
   advisorName?: string;
   /** Teknofest yarışma kategorisi (ör. "Havacılıkta Yapay Zeka"). */
   category?: string;
@@ -63,7 +65,7 @@ export interface Session {
   attendance: Record<string, AttendanceStatus>;
   /** Üye id'si → o hafta yaptığı işin kısa notu. */
   notes?: Record<string, string>;
-  takenBy: "admin" | "captain";
+  takenBy: ReportAuthor;
   updatedAt: string;
 }
 
@@ -90,15 +92,59 @@ export const TASK_STATUS_LABELS: Record<TaskStatus, string> = { pending: "Bekliy
 
 export const taskStatus = (t: Pick<Task, "done" | "progress">): TaskStatus => (t.done ? "done" : t.progress > 0 ? "progress" : "pending");
 
+/** Haftalık raporu girebilen roller. */
+export type ReportAuthor = "admin" | "advisor" | "captain";
+
+export const REPORT_AUTHOR_LABELS: Record<ReportAuthor, string> = { admin: "Yönetim", advisor: "Danışman", captain: "Kaptan" };
+
+/**
+ * Danışman hoca hesabı. Admin tarafından oluşturulur ve bir veya birden çok
+ * takıma atanır (`Team.advisorId`); kendi takımlarında takım içi her şeyi yönetir.
+ */
+export interface Advisor {
+  id: string;
+  fullName: string;
+  /** Unvan (ör. "Dr. Öğr. Üyesi"). */
+  title?: string;
+  email?: string;
+  phone?: string;
+  /** Danışman şifresinin bcrypt hash'i. */
+  passwordHash: string;
+  /** Şifre her değiştiğinde artar; eski danışman oturumları geçersiz olur. */
+  passwordVersion: number;
+  lastLoginAt?: string;
+  /** Danışmanın son kayıt yaptığı an. */
+  lastActiveAt?: string;
+  createdAt: string;
+}
+
+export type ActivityActor = "admin" | "advisor" | "captain" | "member";
+
+/** Sistemde yapılan değişikliklerin kısa kaydı (admin panelinde izlenir). */
+export interface Activity {
+  id: string;
+  at: string;
+  actor: ActivityActor;
+  /** Danışman/üye id'si; admin ve kaptan için boş. */
+  actorId?: string;
+  teamId?: string;
+  text: string;
+}
+
 export interface Database {
   version: 1;
   members: Member[];
   teams: Team[];
   sessions: Session[];
   tasks: Task[];
+  advisors: Advisor[];
+  activity: Activity[];
 }
 
-export const emptyDatabase = (): Database => ({ version: 1, members: [], teams: [], sessions: [], tasks: [] });
+export const emptyDatabase = (): Database => ({ version: 1, members: [], teams: [], sessions: [], tasks: [], advisors: [], activity: [] });
+
+/** Danışmanın tam adı, varsa unvanıyla. */
+export const advisorLabel = (a: Pick<Advisor, "fullName" | "title">) => (a.title ? `${a.title} ${a.fullName}` : a.fullName);
 
 export interface AdminSession {
   id: string;

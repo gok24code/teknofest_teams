@@ -66,6 +66,8 @@ const DB_KEY = "tts/db.json";
 /** Eski sürümde kaydedilmiş veritabanına sonradan eklenen alanları tamamlar. */
 const withDefaults = (db: Database): Database => {
   db.tasks ??= [];
+  db.advisors ??= [];
+  db.activity ??= [];
   return db;
 };
 

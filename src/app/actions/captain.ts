@@ -8,6 +8,7 @@ import { str, type FormState } from "@/lib/forms";
 import {
   addMembers,
   assignTasksIn,
+  logActivity,
   memberFromForm,
   parseMembersJson,
   removeMember,
@@ -33,7 +34,10 @@ function assertTeamValid(db: Database, team: Team) {
   }
 }
 
+const log = (db: Database, teamId: string, text: string) => logActivity(db, { actor: "captain", teamId, text });
+
 function revalidateAll() {
+  revalidatePath("/danisman", "layout");
   revalidatePath("/kaptan", "layout");
   revalidatePath("/uye", "layout");
   revalidatePath("/admin", "layout");
@@ -44,7 +48,8 @@ export async function captainSaveSession(input: Omit<SaveSessionInput, "teamId">
   try {
     await mutateDb((db) => {
       assertTeamValid(db, team);
-      return saveSessionIn(
+      const isNew = !input.sessionId;
+      const id = saveSessionIn(
         db,
         {
           teamId: team.id,
@@ -57,11 +62,11 @@ export async function captainSaveSession(input: Omit<SaveSessionInput, "teamId">
         },
         "captain",
       );
+      log(db, team.id, `${db.sessions.find((x) => x.id === id)?.week}. hafta raporunu ${isNew ? "girdi" : "güncelledi"}`);
     });
     // Aktif kaptanın çerez ömrünü yenile (süresiz oturum).
     await createCaptainSession(team);
-    revalidatePath("/kaptan", "layout");
-    revalidatePath("/admin", "layout");
+    revalidateAll();
     return { ok: "Haftalık rapor kaydedildi." };
   } catch (err) {
     if (err instanceof UserError) return { error: err.message };
@@ -83,7 +88,9 @@ export async function captainAssignTasks(_: FormState, fd: FormData): Promise<Fo
       if (memberId && !db.members.some((m) => m.id === memberId && m.teamId === team.id)) {
         throw new UserError("Üye bu takımda bulunamadı.");
       }
-      return assignTasksIn(db, memberId ? { kind: "member", memberId } : { kind: "team", teamId: team.id }, input);
+      const n = assignTasksIn(db, memberId ? { kind: "member", memberId } : { kind: "team", teamId: team.id }, input);
+      log(db, team.id, `Görev atadı: “${input.title}” (${n} üye)`);
+      return n;
     });
     revalidateAll();
     return { ok: `Görev ${count} üyeye atandı.` };
@@ -101,7 +108,11 @@ export async function captainDeleteTask(fd: FormData): Promise<void> {
   await mutateDb((db) => {
     const w = db.teams.find((x) => x.id === team.id);
     if (!w || w.archived || w.passwordVersion !== team.passwordVersion) return;
-    if (db.tasks.some((t) => t.id === id && t.teamId === team.id)) removeTaskIn(db, id);
+    const task = db.tasks.find((t) => t.id === id && t.teamId === team.id);
+    if (task) {
+      removeTaskIn(db, id);
+      log(db, team.id, `Görevi sildi: “${task.title}”`);
+    }
   });
   revalidateAll();
 }
@@ -116,7 +127,9 @@ export async function captainAddMembers(_: FormState, fd: FormData): Promise<For
     if (!rows.length) throw new UserError("En az bir üye girin.");
     const { added, skipped } = await mutateDb((db) => {
       assertTeamValid(db, team);
-      return addMembers(db, team.id, rows);
+      const r = addMembers(db, team.id, rows);
+      if (r.added) log(db, team.id, `${r.added} üye ekledi`);
+      return r;
     });
     revalidateAll();
     const dup = skipped.length ? ` ${skipped.length} kişi zaten listede olduğu için atlandı: ${skipped.slice(0, 5).join(", ")}` : "";
@@ -137,6 +150,7 @@ export async function captainUpdateMember(_: FormState, fd: FormData): Promise<F
     await mutateDb((db) => {
       assertTeamValid(db, team);
       updateMemberIn(db, id, data, team.id);
+      log(db, team.id, `${data.fullName} bilgilerini güncelledi`);
     });
     revalidateAll();
     return { ok: "Kaydedildi." };
@@ -154,7 +168,11 @@ export async function captainDeleteMember(fd: FormData): Promise<void> {
   await mutateDb((db) => {
     const w = db.teams.find((x) => x.id === team.id);
     if (!w || w.archived || w.passwordVersion !== team.passwordVersion) return;
-    if (db.members.some((m) => m.id === id && m.teamId === team.id)) removeMember(db, id);
+    const m = db.members.find((x) => x.id === id && x.teamId === team.id);
+    if (m) {
+      removeMember(db, id);
+      log(db, team.id, `${m.fullName} takımdan çıkarıldı`);
+    }
   });
   revalidateAll();
   redirect("/kaptan/uyeler");

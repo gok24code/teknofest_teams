@@ -51,7 +51,9 @@ export default async function MemberLoginPage() {
               <SubmitButton className="btn-accent w-full py-3 text-base" pendingText="Giriş yapılıyor…">Giriş yap</SubmitButton>
             </ActionForm>
             <p className="mt-4 text-center text-sm text-navy-700/70">
-              Kaptan mısınız? <Link href="/" className="font-semibold text-accent-700 hover:underline">Kaptan girişi</Link>
+              <Link href="/" className="font-semibold text-accent-700 hover:underline">Kaptan girişi</Link>
+              <span className="mx-2 text-navy-700/30">·</span>
+              <Link href="/danisman/giris" className="font-semibold text-accent-700 hover:underline">Danışman girişi</Link>
             </p>
           </div>
         </div>

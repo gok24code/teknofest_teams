@@ -47,7 +47,9 @@ export default async function CaptainLoginPage() {
               <SubmitButton className="btn-accent w-full py-3 text-base" pendingText="Giriş yapılıyor…">Giriş yap</SubmitButton>
             </ActionForm>
             <p className="mt-4 text-center text-sm text-navy-700/70">
-              Takım üyesi misiniz? <Link href="/uye/giris" className="font-semibold text-accent-700 hover:underline">Üye girişi</Link>
+              <Link href="/uye/giris" className="font-semibold text-accent-700 hover:underline">Üye girişi</Link>
+              <span className="mx-2 text-navy-700/30">·</span>
+              <Link href="/danisman/giris" className="font-semibold text-accent-700 hover:underline">Danışman girişi</Link>
             </p>
           </div>
         </div>
