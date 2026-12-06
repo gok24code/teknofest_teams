@@ -26,6 +26,10 @@ export interface Member {
   unit: Unit;
   /** Üyenin uygulama planındaki görevi (serbest metin). */
   duty?: string;
+  /** Üyenin kendi belirlediği şifrenin bcrypt hash'i; tanımsızsa takımın ortak üye şifresi geçerlidir. */
+  passwordHash?: string;
+  /** Üyenin kişisel şifresi değiştiğinde veya sıfırlandığında artar; eski oturumları geçersiz kılar. */
+  passwordVersion?: number;
   createdAt: string;
 }
 

@@ -28,6 +28,8 @@ export interface TeamActions {
   resetCaptainPassword: FormAction;
   /** fd: id (takım), password */
   resetMemberPassword: FormAction;
+  /** fd: id (üye) — üyenin kişisel şifresini takımın ortak üye şifresine sıfırlar */
+  resetSingleMemberPassword: FormAction;
 }
 
 export interface TeamScope {

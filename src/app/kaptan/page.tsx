@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { captainAssignTasks, captainDeleteTask } from "@/app/actions/captain";
-import { TaskAssignForm } from "@/components/AdminTasks";
-import { ConfirmForm } from "@/components/forms";
+import { captainAssignTasks, captainDeleteTask, captainUpdateTask } from "@/app/actions/captain";
+import { AdminTaskItem, TaskAssignForm } from "@/components/AdminTasks";
 import { Empty, StatCard } from "@/components/ui";
 import { requireCaptain } from "@/lib/auth";
-import { TASK_STATUS_LABELS, UNIT_LABELS, taskStatus, type Task } from "@/lib/types";
+import { UNIT_LABELS } from "@/lib/types";
 import { formatDate, nextWeek, pct, sessionsOf, membersOf, memberStats, taskSummary, tasksOfTeam, teamStats } from "@/lib/stats";
 
 export default async function CaptainHome() {
@@ -17,24 +16,7 @@ export default async function CaptainHome() {
   const open = tasks.filter((t) => !t.done);
   const completed = tasks.filter((t) => t.done);
   const names = new Map(students.map((m) => [m.id, m.fullName]));
-
-  const taskRow = (t: Task) => (
-    <div key={t.id} className="space-y-1 px-4 py-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="truncate font-semibold">{t.title}</div>
-          <div className="truncate text-xs text-navy-700/60">
-            {names.get(t.memberId) ?? "?"} · Atanma: {formatDate(t.assignedAt)} · {TASK_STATUS_LABELS[taskStatus(t)]}
-          </div>
-        </div>
-        <span className="shrink-0 text-sm font-bold tabular-nums text-navy-800">%{t.progress}</span>
-      </div>
-      {t.completionNote && <div className="text-xs italic text-navy-700/70">{t.completionNote}</div>}
-      <ConfirmForm action={captainDeleteTask} hidden={{ id: t.id }} message="Görev silinsin mi?" className="text-xs font-semibold text-red-600 hover:underline">
-        Sil
-      </ConfirmForm>
-    </div>
-  );
+  const owner = (memberId: string) => <span className="font-semibold text-navy-800">{names.get(memberId) ?? "?"}</span>;
 
   return (
     <div className="space-y-6">
@@ -74,13 +56,21 @@ export default async function CaptainHome() {
             {open.length > 0 && (
               <div>
                 <h3 className="mb-2 text-sm font-semibold text-navy-700">Bekleyen ({open.length})</h3>
-                <div className="card divide-y divide-navy-100">{open.map(taskRow)}</div>
+                <ul className="card divide-y divide-navy-100 px-4">
+                  {open.map((t) => (
+                    <AdminTaskItem key={t.id} task={t} owner={owner(t.memberId)} updateTask={captainUpdateTask} deleteTask={captainDeleteTask} />
+                  ))}
+                </ul>
               </div>
             )}
             {completed.length > 0 && (
               <div>
                 <h3 className="mb-2 text-sm font-semibold text-navy-700">Tamamlanan ({completed.length})</h3>
-                <div className="card divide-y divide-navy-100">{completed.map(taskRow)}</div>
+                <ul className="card divide-y divide-navy-100 px-4">
+                  {completed.map((t) => (
+                    <AdminTaskItem key={t.id} task={t} owner={owner(t.memberId)} updateTask={captainUpdateTask} deleteTask={captainDeleteTask} />
+                  ))}
+                </ul>
               </div>
             )}
           </div>

@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { memberLogout } from "@/app/actions/auth";
 import { LogoMark } from "@/components/Logo";
+import { TeamTabs } from "@/components/team/TeamTabs";
 import { getMember } from "@/lib/auth";
+import { tasksOfMember } from "@/lib/stats";
 
 export default async function MemberLayout({ children }: { children: React.ReactNode }) {
   // Giriş sayfası da bu layout'un altında; oturum yoksa yalnızca çocuğu göster.
   const session = await getMember();
   if (!session) return <>{children}</>;
-  const { member, team } = session;
+  const { member, team, db } = session;
+  const openTasks = tasksOfMember(db, member.id).filter((t) => !t.done).length;
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="bg-navy-gradient sticky top-0 z-30 text-white shadow-md">
@@ -25,7 +28,17 @@ export default async function MemberLayout({ children }: { children: React.React
         </div>
         <div className="bg-accent-gradient h-[3px]" />
       </header>
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
+        <TeamTabs
+          base="/uye"
+          tabs={[
+            { path: "", label: "Görevler", count: openTasks || undefined },
+            { path: "/devam", label: "Devam hakkım" },
+            { path: "/profil", label: "Profilim" },
+          ]}
+        />
+        {children}
+      </main>
     </div>
   );
 }

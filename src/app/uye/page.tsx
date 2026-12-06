@@ -1,6 +1,7 @@
+import Link from "next/link";
 import { memberReportTask } from "@/app/actions/member";
 import { TaskReporter } from "@/components/TaskReporter";
-import { Empty, RateBar, StatCard } from "@/components/ui";
+import { AbsenceBadge, Empty, RateBar, StatCard } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
 import { formatDate, memberStats, pct, sessionsOf, taskSummary, tasksOfMember } from "@/lib/stats";
 import { UNIT_LABELS } from "@/lib/types";
@@ -13,16 +14,34 @@ export default async function MemberHome() {
   const completed = tasks.filter((t) => t.done);
   const sessions = sessionsOf(db, team.id);
   const stats = memberStats(sessions, member.id);
+  const remaining = Math.max(0, team.absenceLimit - stats.absent);
+  const over = stats.absent > team.absenceLimit;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-navy-900">Merhaba, {member.fullName}</h1>
-        <p className="text-sm text-navy-700/70">
-          <span className="font-semibold text-accent-700">{UNIT_LABELS[member.unit]}</span>
-          {member.duty ? ` · ${member.duty}` : ""}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-navy-900">Merhaba, {member.fullName}</h1>
+          <p className="text-sm text-navy-700/70">
+            <span className="font-semibold text-accent-700">{UNIT_LABELS[member.unit]}</span>
+            {member.studentNo ? ` · ${member.studentNo}` : ""}
+            {member.duty ? ` · ${member.duty}` : ""}
+          </p>
+        </div>
+        <Link href="/uye/profil" className="btn-ghost text-xs">
+          Profili düzenle
+        </Link>
       </div>
+
+      {!member.passwordHash && (
+        <div className="rounded-xl border border-accent-400 bg-accent-300/20 px-4 py-3 text-sm text-navy-900">
+          Şu an takımın ortak geçici şifresiyle giriş yapıyorsunuz. Hesabınızı kişiselleştirmek için{" "}
+          <Link href="/uye/profil#sifre" className="font-semibold text-accent-700 underline">
+            kendi şifrenizi belirleyin
+          </Link>
+          .
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard label="Bekleyen" value={summary.pending} />
@@ -30,6 +49,21 @@ export default async function MemberHome() {
         <StatCard label="Tamamlanan" value={summary.done} />
         <StatCard accent label="İlerleme" value={pct(summary.progress)} hint={`${summary.total} görev`} />
       </div>
+
+      <Link href="/uye/devam" className="card flex flex-wrap items-center justify-between gap-3 p-4 text-sm transition hover:border-accent-400">
+        <div>
+          <div className="font-bold text-navy-900">Devam hakkım</div>
+          <div className={`text-xs ${over ? "font-semibold text-red-600" : "text-navy-700/70"}`}>
+            {over
+              ? `Devamsızlık sınırı aşıldı (${stats.absent}/${team.absenceLimit})`
+              : `Kalan devamsızlık hakkı: ${remaining} / ${team.absenceLimit} hafta · ${stats.present} geldi · ${stats.excused} izinli`}
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <AbsenceBadge count={stats.absent} limit={team.absenceLimit} />
+          <RateBar rate={stats.rate} />
+        </div>
+      </Link>
 
       <section>
         <h2 className="mb-3 text-base font-bold text-navy-900">Bekleyen görevlerim</h2>
@@ -65,30 +99,6 @@ export default async function MemberHome() {
                   <p className="italic text-navy-700/60">{t.completionNote || "Tamamlama notu girilmedi."}</p>
                 </div>
               </details>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section>
-        <h2 className="mb-3 text-base font-bold text-navy-900">Katılım durumum</h2>
-        <div className="card flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-          <div className="flex gap-4 font-semibold">
-            <span className="text-emerald-700">{stats.present} geldi</span>
-            <span className={stats.absent > team.absenceLimit ? "text-red-600" : "text-navy-800"}>
-              {stats.absent}/{team.absenceLimit} gelmedi
-            </span>
-            <span className="text-navy-700">{stats.excused} izinli</span>
-          </div>
-          <RateBar rate={stats.rate} />
-        </div>
-        {sessions.length > 0 && (
-          <div className="card mt-3 divide-y divide-navy-100">
-            {[...sessions].reverse().filter((s) => s.attendance[member.id] || s.notes?.[member.id]).map((s) => (
-              <div key={s.id} className="px-4 py-3 text-sm">
-                <div className="font-semibold">{s.week}. hafta <span className="text-xs font-normal text-navy-700/60">{formatDate(s.date)}</span></div>
-                <div className="text-navy-700/80">{s.notes?.[member.id] || <span className="italic text-navy-700/40">Not girilmemiş</span>}</div>
-              </div>
             ))}
           </div>
         )}

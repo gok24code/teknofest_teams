@@ -15,6 +15,7 @@ import {
   removeTaskIn,
   saveSessionIn,
   updateMemberIn,
+  updateTaskIn,
   UserError,
   type SaveSessionInput,
 } from "@/lib/mutations";
@@ -22,7 +23,7 @@ import type { Database, Team } from "@/lib/types";
 
 /**
  * Kaptanın yetkileri: kendi takımında haftalık rapor girmek/düzeltmek,
- * üye eklemek/düzenlemek/çıkarmak ve takım üyelerine görev atamak/silmek.
+ * üye eklemek/düzenlemek/çıkarmak ve takım üyelerine görev atamak/düzenlemek/silmek.
  * Takım id'si istemciden değil, imzalı oturumdan alınır.
  */
 
@@ -94,6 +95,26 @@ export async function captainAssignTasks(_: FormState, fd: FormData): Promise<Fo
     });
     revalidateAll();
     return { ok: `Görev ${count} üyeye atandı.` };
+  } catch (err) {
+    if (err instanceof UserError) return { error: err.message };
+    console.error(err);
+    return { error: "Beklenmeyen bir hata oluştu." };
+  }
+}
+
+/** Kaptan yalnızca kendi takımındaki görevi düzenleyebilir. */
+export async function captainUpdateTask(_: FormState, fd: FormData): Promise<FormState> {
+  const { team } = await requireCaptain();
+  try {
+    const id = str(fd, "id");
+    const input = { title: str(fd, "title", 150), description: str(fd, "description", 1000) };
+    await mutateDb((db) => {
+      assertTeamValid(db, team);
+      updateTaskIn(db, id, input, team.id);
+      log(db, team.id, `Görevi düzenledi: “${input.title}”`);
+    });
+    revalidateAll();
+    return { ok: "Kaydedildi." };
   } catch (err) {
     if (err instanceof UserError) return { error: err.message };
     console.error(err);

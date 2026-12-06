@@ -2,11 +2,27 @@ import type { FormState } from "@/lib/forms";
 import { UNITS, UNIT_LABELS, type Member } from "@/lib/types";
 import { ActionForm, SubmitButton } from "./forms";
 
-/** Üye bilgilerini düzenleme formu (yönetim ve kaptan panelinde ortak). */
-export function MemberEditForm({ member: p, action }: { member: Member; action: (state: FormState, fd: FormData) => Promise<FormState> }) {
+/** Üye bilgilerini düzenleme formu (yönetim, danışman, kaptan ve üye profilinde ortak). */
+export function MemberEditForm({
+  member: p,
+  action,
+  requireStudentNo = false,
+  omitId = false,
+}: {
+  member: Member;
+  action: (state: FormState, fd: FormData) => Promise<FormState>;
+  requireStudentNo?: boolean;
+  omitId?: boolean;
+}) {
   const fields = [
     { name: "fullName", label: "Ad soyad *", value: p.fullName, required: true, max: 100 },
-    { name: "studentNo", label: "Öğrenci no", value: p.studentNo, max: 30 },
+    {
+      name: "studentNo",
+      label: requireStudentNo ? "Okul numarası *" : "Öğrenci no",
+      value: p.studentNo,
+      required: requireStudentNo,
+      max: 30,
+    },
     { name: "email", label: "E-posta", value: p.email, type: "email", max: 120 },
     { name: "phone", label: "Telefon", value: p.phone, type: "tel", max: 30 },
     { name: "department", label: "Bölüm", value: p.department, max: 100 },
@@ -14,7 +30,7 @@ export function MemberEditForm({ member: p, action }: { member: Member; action: 
 
   return (
     <ActionForm action={action} className="grid gap-4 sm:grid-cols-2">
-      <input type="hidden" name="id" value={p.id} />
+      {!omitId && <input type="hidden" name="id" value={p.id} />}
       {fields.map((f) => (
         <div key={f.name}>
           <label className="label" htmlFor={f.name}>{f.label}</label>

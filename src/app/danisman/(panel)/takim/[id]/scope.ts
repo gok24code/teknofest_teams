@@ -8,6 +8,7 @@ import {
   advisorDeleteTask,
   advisorResetCaptainPassword,
   advisorResetMemberPassword,
+  advisorResetSingleMemberPassword,
   advisorSaveSession,
   advisorUpdateMember,
   advisorUpdateTask,
@@ -30,6 +31,7 @@ export const advisorTeamScope = (teamId: string): TeamScope => ({
     deleteSession: advisorDeleteSession,
     resetCaptainPassword: advisorResetCaptainPassword,
     resetMemberPassword: advisorResetMemberPassword,
+    resetSingleMemberPassword: advisorResetSingleMemberPassword,
   },
 });
 

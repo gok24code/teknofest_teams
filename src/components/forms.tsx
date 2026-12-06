@@ -15,11 +15,13 @@ export function ActionForm({
   children,
   className,
   resetOnSuccess = false,
+  confirmMessage,
 }: {
   action: (state: FormState, fd: FormData) => Promise<FormState>;
   children: React.ReactNode;
   className?: string;
   resetOnSuccess?: boolean;
+  confirmMessage?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
@@ -33,6 +35,7 @@ export function ActionForm({
       className={className}
       onSubmit={(e) => {
         e.preventDefault();
+        if (confirmMessage && !confirm(confirmMessage)) return;
         const fd = new FormData(e.currentTarget);
         startTransition(() => formAction(fd));
       }}

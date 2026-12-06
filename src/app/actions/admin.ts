@@ -19,6 +19,7 @@ import {
   removeMember,
   removeTaskIn,
   removeTeam,
+  resetMemberPersonalPasswordIn,
   saveSessionIn,
   setAdvisorPassword,
   setAdvisorTeams,
@@ -207,7 +208,16 @@ export async function resetMemberPassword(_: FormState, fd: FormData): Promise<F
       w.memberPasswordHash = memberPasswordHash;
       w.memberPasswordVersion = (w.memberPasswordVersion ?? 0) + 1;
     });
-    return { ok: "Üye şifresi belirlendi, üyelerin açık oturumları kapatıldı. Şifre bir daha gösterilmeyecek.", secret: password };
+    return { ok: "Ortak üye şifresi belirlendi, ortak şifreyi kullanan üyelerin açık oturumları kapatıldı. Şifre bir daha gösterilmeyecek.", secret: password };
+  });
+}
+
+/** Üyenin kişisel şifresini sıfırlar; üye tekrar takımın ortak üye şifresiyle giriş yapar. */
+export async function resetSingleMemberPassword(_: FormState, fd: FormData): Promise<FormState> {
+  return run(async () => {
+    const id = str(fd, "id");
+    const m = await mutateDb((db) => resetMemberPersonalPasswordIn(db, id));
+    return `${m.fullName} için kişisel şifre sıfırlandı; artık takımın ortak üye şifresiyle giriş yapabilir.`;
   });
 }
 

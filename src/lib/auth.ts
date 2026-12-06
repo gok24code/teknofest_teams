@@ -184,11 +184,28 @@ export async function destroyCaptainSession(): Promise<void> {
 }
 
 /* ------------------------------------------------------------------ */
-/* Üye: takım şifresiyle girilir; şifre değişince geçersiz olur       */
+/* Üye: kişisel şifre (yoksa takımın ortak üye şifresi) ile girilir    */
 /* ------------------------------------------------------------------ */
 
+/** Üye oturumunun (takım ve üye şifre sürümlerine göre) hâlâ geçerli olup olmadığını kontrol eder. */
+export function isMemberSessionValid(
+  team: Team | undefined,
+  member: Member | undefined,
+  teamVersion: number,
+  memberVersion: number,
+): boolean {
+  if (!team || !member || team.archived || member.teamId !== team.id) return false;
+  if ((member.passwordVersion ?? 0) !== memberVersion) return false;
+  if (!member.passwordHash && (team.memberPasswordVersion ?? 0) !== teamVersion) return false;
+  return true;
+}
+
 export async function createMemberSession(member: Member, team: Team): Promise<void> {
-  const token = await new SignJWT({ mid: member.id, v: team.memberPasswordVersion ?? 0 })
+  const token = await new SignJWT({
+    mid: member.id,
+    v: team.memberPasswordVersion ?? 0,
+    mv: member.passwordVersion ?? 0,
+  })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuer(ISSUER)
     .setAudience(MEMBER_AUD)
@@ -208,11 +225,12 @@ export async function createMemberSession(member: Member, team: Team): Promise<v
 export async function getMember() {
   const payload = await verify((await cookies()).get(MEMBER_COOKIE)?.value, MEMBER_AUD);
   if (!payload || typeof payload.mid !== "string" || typeof payload.v !== "number") return null;
+  const mv = typeof payload.mv === "number" ? payload.mv : 0;
   const db = await readDb();
   const member = db.members.find((m) => m.id === payload.mid);
   const team = member && db.teams.find((w) => w.id === member.teamId);
-  if (!member || !team || team.archived || (team.memberPasswordVersion ?? 0) !== payload.v) return null;
-  return { member, team, db };
+  if (!isMemberSessionValid(team, member, payload.v, mv)) return null;
+  return { member: member!, team: team!, db };
 }
 
 export async function requireMember() {

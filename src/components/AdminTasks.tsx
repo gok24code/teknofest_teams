@@ -44,7 +44,7 @@ export function TaskAssignForm({
   );
 }
 
-/** Yönetim/danışman görünümü: görev, üyenin bildirdiği ilerleme/not ve düzenle/sil. */
+/** Yönetim/danışman/kaptan görünümü: görev, üyenin bildirdiği ilerleme/not ve düzenle/sil. */
 export function AdminTaskItem({
   task,
   owner,
@@ -80,8 +80,8 @@ export function AdminTaskItem({
         <div className="mt-3 grid gap-4 lg:grid-cols-[1fr_auto]">
           <ActionForm action={updateTask} className="grid gap-3 sm:grid-cols-2">
             <input type="hidden" name="id" value={task.id} />
-            <input name="title" defaultValue={task.title} required maxLength={150} className="input sm:col-span-2" aria-label="Başlık" />
-            <textarea name="description" rows={2} defaultValue={task.description} maxLength={1000} className="input sm:col-span-2" aria-label="Açıklama" />
+            <input name="title" defaultValue={task.title} required maxLength={150} placeholder="Başlık" className="input sm:col-span-2" aria-label="Başlık" />
+            <textarea name="description" rows={2} defaultValue={task.description} maxLength={1000} placeholder="Açıklama" className="input sm:col-span-2" aria-label="Açıklama" />
             <div className="sm:col-span-2"><SubmitButton>Kaydet</SubmitButton></div>
           </ActionForm>
           <ConfirmForm action={deleteTask} hidden={{ id: task.id }} message="Görev silinsin mi?">Sil</ConfirmForm>

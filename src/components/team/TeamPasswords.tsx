@@ -19,10 +19,12 @@ export function TeamPasswords({ team, scope }: { team: Team; scope: TeamScope })
       </div>
 
       <div className="card p-5">
-        <h2 className="mb-1 text-lg font-bold">Üye şifresi</h2>
+        <h2 className="mb-1 text-lg font-bold">Ortak üye şifresi</h2>
         <p className="mb-4 text-sm text-navy-700/60">
-          Takımın tüm üyelerinin ortak şifresidir (okul numarasıyla birlikte girilir); kaptan şifresinden bağımsızdır.
-          {team.memberPasswordHash ? " Yeni şifre belirlendiğinde üyelerin açık oturumları kapanır." : " Henüz belirlenmedi; belirlenene kadar üyeler giriş yapamaz."}
+          Kendi şifresini henüz belirlememiş veya şifresi sıfırlanmış üyelerin geçici ortak giriş şifresidir (okul numarasıyla birlikte girilir); kaptan şifresinden bağımsızdır. Üyeler giriş yaptıktan sonra profillerinden kendi kişisel şifrelerini belirleyebilir.
+          {team.memberPasswordHash
+            ? " Yeni ortak şifre belirlendiğinde yalnızca ortak şifreyi kullanan üyelerin açık oturumları kapanır."
+            : " Henüz belirlenmedi; belirlenene kadar üyeler giriş yapamaz."}
         </p>
         <ActionForm action={scope.actions.resetMemberPassword} resetOnSuccess className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={team.id} />

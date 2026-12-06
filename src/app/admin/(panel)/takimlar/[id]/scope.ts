@@ -9,6 +9,7 @@ import {
   deleteMember,
   deleteTask,
   resetMemberPassword,
+  resetSingleMemberPassword,
   resetTeamPassword,
   updateMember,
   updateTask,
@@ -32,6 +33,7 @@ export const adminTeamScope = (teamId: string): TeamScope => ({
     deleteSession: adminDeleteSession,
     resetCaptainPassword: resetTeamPassword,
     resetMemberPassword,
+    resetSingleMemberPassword,
   },
 });
 

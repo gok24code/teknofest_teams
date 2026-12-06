@@ -58,10 +58,12 @@ export async function memberLogin(_: FormState, fd: FormData): Promise<FormState
   const password = str(fd, "password", 200);
   const db = await readDb();
   const team = db.teams.find((w) => !w.archived && w.id === teamId);
-  const ok = await bcrypt.compare(password, team?.memberPasswordHash ?? DUMMY_HASH);
   const member = team && studentNo ? db.members.find((m) => m.teamId === team.id && m.studentNo === studentNo) : undefined;
+  // Üye kendi şifresini belirlediyse onu, belirlemediyse takımın ortak üye şifresini doğrula.
+  const activeHash = member?.passwordHash ?? team?.memberPasswordHash;
+  const ok = await bcrypt.compare(password, activeHash ?? DUMMY_HASH);
 
-  if (!team || !team.memberPasswordHash || !member || !ok) {
+  if (!team || !member || !activeHash || !ok) {
     await recordFailure(key);
     return { error: "Takım, okul numarası veya şifre hatalı." };
   }

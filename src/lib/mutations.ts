@@ -8,6 +8,7 @@ import {
   type Advisor,
   type AttendanceStatus,
   type Database,
+  type Member,
   type ReportAuthor,
   type SaveSessionInput,
   type Task,
@@ -142,6 +143,22 @@ export function updateMemberIn(db: Database, memberId: string, data: ValidMember
   Object.assign(p, { studentNo: undefined, email: undefined, phone: undefined, department: undefined, duty: undefined }, data);
 }
 
+/** Üyenin kişisel şifresini sıfırlayıp takımın ortak üye şifresine geri çeker; açık oturumlarını kapatır. */
+export function resetMemberPersonalPasswordIn(db: Database, memberId: string, teamId?: string): Member {
+  const p = db.members.find((x) => x.id === memberId && (!teamId || x.teamId === teamId));
+  if (!p) throw new UserError("Üye bulunamadı.");
+  const t = db.teams.find((x) => x.id === p.teamId);
+  if (!t?.memberPasswordHash) {
+    throw new UserError("Bu takım için henüz ortak üye şifresi belirlenmemiş. Önce takım şifrelerinden ortak üye şifresi belirleyin.");
+  }
+  if (!p.passwordHash) {
+    throw new UserError("Bu üye zaten takımın ortak üye şifresini kullanıyor.");
+  }
+  p.passwordHash = undefined;
+  p.passwordVersion = (p.passwordVersion ?? 0) + 1;
+  return p;
+}
+
 /** Üyeleri takıma ekler; aynı kişi zaten varsa atlar. */
 export function addMembers(db: Database, teamId: string, rows: MemberInput[]) {
   if (!db.teams.some((w) => w.id === teamId)) throw new UserError("Takım bulunamadı.");
@@ -274,8 +291,9 @@ export function assignTasksIn(db: Database, target: TaskTarget, input: TaskInput
   return members.length;
 }
 
-export function updateTaskIn(db: Database, taskId: string, input: TaskInput) {
-  const task = db.tasks.find((x) => x.id === taskId);
+/** Görevin başlık ve açıklamasını günceller; `teamId` verilirse görev o takımda olmalıdır. */
+export function updateTaskIn(db: Database, taskId: string, input: TaskInput, teamId?: string) {
+  const task = db.tasks.find((x) => x.id === taskId && (!teamId || x.teamId === teamId));
   if (!task) throw new UserError("Görev bulunamadı.");
   Object.assign(task, validateTask(input), { updatedAt: now() });
 }

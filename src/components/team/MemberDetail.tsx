@@ -2,7 +2,7 @@ import { formatDate, memberStats, pct, sessionsOf, taskSummary, tasksOfMember } 
 import type { TeamScope } from "@/lib/team-scope";
 import { UNIT_LABELS, type Database, type Member, type Team } from "@/lib/types";
 import { AdminTaskItem, TaskAssignForm } from "../AdminTasks";
-import { ConfirmForm } from "../forms";
+import { ActionForm, ConfirmForm, SubmitButton } from "../forms";
 import { MemberEditForm } from "../MemberEditForm";
 import { AbsenceBadge, RateBar, StatCard, StatusDot } from "../ui";
 import { SubHeader } from "./TeamHeader";
@@ -93,12 +93,50 @@ export function MemberDetail({ db, team, member: p, scope }: { db: Database; tea
           <h2 className="mb-4 text-lg font-bold">Bilgileri düzenle</h2>
           <MemberEditForm member={p} action={actions.updateMember} />
         </div>
-        <div className="card h-fit p-5">
-          <h2 className="mb-1 text-lg font-bold text-red-700">Üyeyi sil</h2>
-          <p className="mb-4 text-sm text-navy-700/60">Kişi bu takımdan silinir; görevleri ve bu takımdaki rapor kayıtları da silinir.</p>
-          <ConfirmForm action={actions.deleteMember} hidden={{ id: p.id, redirect: "1" }} message={`${p.fullName} silinsin mi?`}>
-            Üyeyi sil
-          </ConfirmForm>
+        <div className="space-y-6">
+          <div className="card p-5">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <h2 className="text-lg font-bold">Üye şifresi</h2>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  p.passwordHash ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" : "bg-navy-100 text-navy-700"
+                }`}
+              >
+                {p.passwordHash ? "Kişisel şifre" : "Ortak şifre"}
+              </span>
+            </div>
+            <p className="mb-4 text-sm text-navy-700/60">
+              {p.passwordHash
+                ? "Üye kendi kişisel şifresini belirledi. Şifresini unuttuysa takımın ortak geçici üye şifresine sıfırlayabilirsiniz; üyenin açık oturumları kapanır."
+                : team.memberPasswordHash
+                  ? "Üye henüz kendi şifresini özelleştirmedi; takımın ortak üye şifresiyle giriş yapıyor."
+                  : "Takım için henüz ortak üye şifresi belirlenmemiş; belirlenene kadar üye giriş yapamaz."}
+            </p>
+            <ActionForm
+              action={actions.resetSingleMemberPassword}
+              confirmMessage={`${p.fullName} için kişisel şifre sıfırlanıp takımın ortak üye şifresine döndürülsün mü?`}
+            >
+              <input type="hidden" name="id" value={p.id} />
+              {p.passwordHash && (
+                team.memberPasswordHash ? (
+                  <SubmitButton className="btn-navy w-full" pendingText="Sıfırlanıyor…">
+                    Ortak şifreye sıfırla
+                  </SubmitButton>
+                ) : (
+                  <p className="rounded-lg border border-accent-400 bg-accent-300/20 px-3 py-2 text-xs text-navy-900">
+                    Takım için henüz ortak üye şifresi belirlenmemiş. Önce takım şifrelerinden ortak üye şifresi belirleyin.
+                  </p>
+                )
+              )}
+            </ActionForm>
+          </div>
+          <div className="card p-5">
+            <h2 className="mb-1 text-lg font-bold text-red-700">Üyeyi sil</h2>
+            <p className="mb-4 text-sm text-navy-700/60">Kişi bu takımdan silinir; görevleri ve bu takımdaki rapor kayıtları da silinir.</p>
+            <ConfirmForm action={actions.deleteMember} hidden={{ id: p.id, redirect: "1" }} message={`${p.fullName} silinsin mi?`}>
+              Üyeyi sil
+            </ConfirmForm>
+          </div>
         </div>
       </div>
     </>
