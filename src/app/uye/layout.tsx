@@ -3,7 +3,7 @@ import { memberLogout } from "@/app/actions/auth";
 import { LogoMark } from "@/components/Logo";
 import { TeamTabs } from "@/components/team/TeamTabs";
 import { getMember } from "@/lib/auth";
-import { tasksOfMember } from "@/lib/stats";
+import { tasksOfMember, unreadNotificationCount } from "@/lib/stats";
 
 export default async function MemberLayout({ children }: { children: React.ReactNode }) {
   // Giriş sayfası da bu layout'un altında; oturum yoksa yalnızca çocuğu göster.
@@ -11,6 +11,7 @@ export default async function MemberLayout({ children }: { children: React.React
   if (!session) return <>{children}</>;
   const { member, team, db } = session;
   const openTasks = tasksOfMember(db, member.id).filter((t) => !t.done).length;
+  const unreadNotifications = unreadNotificationCount(db, member.id);
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="bg-navy-gradient sticky top-0 z-30 text-white shadow-md">
@@ -33,6 +34,7 @@ export default async function MemberLayout({ children }: { children: React.React
           base="/uye"
           tabs={[
             { path: "", label: "Görevler", count: openTasks || undefined },
+            { path: "/bildirimler", label: "Bildirimler", count: unreadNotifications || undefined },
             { path: "/devam", label: "Devam hakkım" },
             { path: "/profil", label: "Profilim" },
           ]}

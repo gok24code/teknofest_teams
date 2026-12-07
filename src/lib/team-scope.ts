@@ -1,5 +1,5 @@
 import type { FormState } from "./forms";
-import type { SaveSessionInput } from "./types";
+import type { ReviewViewer, SaveSessionInput } from "./types";
 
 export type FormAction = (state: FormState, fd: FormData) => Promise<FormState>;
 export type VoidAction = (fd: FormData) => Promise<void>;
@@ -21,6 +21,10 @@ export interface TeamActions {
   updateTask: FormAction;
   /** fd: id */
   deleteTask: VoidAction;
+  /** fd: taskId, comment — tamamlanmış görev için gizli değerlendirme yorumu ekler/günceller */
+  saveTaskReview: FormAction;
+  /** fd: taskId — yetkilinin kendi yazdığı değerlendirme yorumunu siler */
+  deleteTaskReview: VoidAction;
   saveSession: (input: SaveSessionInput) => Promise<FormState>;
   /** fd: id, teamId */
   deleteSession: VoidAction;
@@ -34,6 +38,8 @@ export interface TeamActions {
 
 export interface TeamScope {
   role: "admin" | "advisor";
+  /** Gizli değerlendirme yorumlarını filtrelemek için oturum sahibi yetkili kimliği. */
+  viewer: ReviewViewer;
   /** Takım sayfasının URL kökü (ör. /admin/takimlar/<id>). */
   base: string;
   csvHref: string;

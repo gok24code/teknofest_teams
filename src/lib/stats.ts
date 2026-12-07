@@ -1,4 +1,4 @@
-import { UNIT_LABELS, type Database, type Member, type Session, type Task, type Team, type Unit } from "./types";
+import { UNIT_LABELS, type Database, type Member, type MemberNotification, type Session, type Task, type Team, type Unit } from "./types";
 
 export interface MemberStats {
   present: number;
@@ -64,6 +64,20 @@ export const pct = (rate: number) => `%${Math.round(rate * 100)}`;
 export function formatDate(iso: string): string {
   const [y, m, d] = iso.slice(0, 10).split("-");
   return `${d}.${m}.${y}`;
+}
+
+/** ISO zamanını İstanbul saatine göre "gg.aa.yyyy ss:dd" biçiminde gösterir. */
+export function formatDateTime(iso: string): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return formatDate(iso);
+  return dt.toLocaleString("tr-TR", {
+    timeZone: "Europe/Istanbul",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 /** ISO zamanından bu yana geçen tam gün sayısı. */
@@ -160,6 +174,15 @@ export const tasksOfMember = (db: Database, memberId: string): Task[] =>
 
 export const tasksOfTeam = (db: Database, teamId: string): Task[] =>
   sortTasks(db.tasks.filter((t) => t.teamId === teamId));
+
+/** Üyenin bildirimlerini en yeniden en eskiye sıralı döner. */
+export const notificationsOfMember = (db: Database, memberId: string): MemberNotification[] =>
+  db.notifications
+    .filter((n) => n.memberId === memberId)
+    .sort((a, b) => b.at.localeCompare(a.at));
+
+export const unreadNotificationCount = (db: Database, memberId: string): number =>
+  db.notifications.filter((n) => n.memberId === memberId && !n.readAt).length;
 
 /* ------------------------------------------------------------------ */
 /* Takım sağlığı ve danışman durumu                                    */

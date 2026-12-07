@@ -8,15 +8,18 @@ import { str, type FormState } from "@/lib/forms";
 import {
   addMembers,
   assignTasksIn,
+  deleteTaskReviewIn,
   logActivity,
   memberFromForm,
   parseMembersJson,
   removeMember,
   removeTaskIn,
   saveSessionIn,
+  saveTaskReviewIn,
   updateMemberIn,
   updateTaskIn,
   UserError,
+  type AuthorityActor,
   type SaveSessionInput,
 } from "@/lib/mutations";
 import type { Database, Team } from "@/lib/types";
@@ -28,12 +31,15 @@ import type { Database, Team } from "@/lib/types";
  */
 
 /** Oturumdaki takım hâlâ geçerli mi? (arşivlenmemiş ve şifresi değişmemiş) */
-function assertTeamValid(db: Database, team: Team) {
+function assertTeamValid(db: Database, team: Team): Team {
   const w = db.teams.find((x) => x.id === team.id);
   if (!w || w.archived || w.passwordVersion !== team.passwordVersion) {
     throw new UserError("Oturumunuz geçersiz. Lütfen tekrar giriş yapın.");
   }
+  return w;
 }
+
+const captainActor = (w: Team): AuthorityActor => ({ role: "captain", name: w.captainName });
 
 const log = (db: Database, teamId: string, text: string) => logActivity(db, { actor: "captain", teamId, text });
 
@@ -85,11 +91,11 @@ export async function captainAssignTasks(_: FormState, fd: FormData): Promise<Fo
     if (raw !== "team" && !memberId) throw new UserError("Görevin atanacağı kişiyi veya takımı seçin.");
     const input = { title: str(fd, "title", 150), description: str(fd, "description", 1000) };
     const count = await mutateDb((db) => {
-      assertTeamValid(db, team);
+      const w = assertTeamValid(db, team);
       if (memberId && !db.members.some((m) => m.id === memberId && m.teamId === team.id)) {
         throw new UserError("Üye bu takımda bulunamadı.");
       }
-      const n = assignTasksIn(db, memberId ? { kind: "member", memberId } : { kind: "team", teamId: team.id }, input);
+      const n = assignTasksIn(db, memberId ? { kind: "member", memberId } : { kind: "team", teamId: team.id }, input, captainActor(w));
       log(db, team.id, `Görev atadı: “${input.title}” (${n} üye)`);
       return n;
     });
@@ -109,8 +115,8 @@ export async function captainUpdateTask(_: FormState, fd: FormData): Promise<For
     const id = str(fd, "id");
     const input = { title: str(fd, "title", 150), description: str(fd, "description", 1000) };
     await mutateDb((db) => {
-      assertTeamValid(db, team);
-      updateTaskIn(db, id, input, team.id);
+      const w = assertTeamValid(db, team);
+      updateTaskIn(db, id, input, team.id, captainActor(w));
       log(db, team.id, `Görevi düzenledi: “${input.title}”`);
     });
     revalidateAll();
@@ -131,9 +137,40 @@ export async function captainDeleteTask(fd: FormData): Promise<void> {
     if (!w || w.archived || w.passwordVersion !== team.passwordVersion) return;
     const task = db.tasks.find((t) => t.id === id && t.teamId === team.id);
     if (task) {
-      removeTaskIn(db, id);
+      removeTaskIn(db, id, captainActor(w), team.id);
       log(db, team.id, `Görevi sildi: “${task.title}”`);
     }
+  });
+  revalidateAll();
+}
+
+/** Kaptanın tamamlanmış göreve gizli değerlendirme yorumu eklemesi/güncellemesi (aktivite kaydı düşülmez). */
+export async function captainSaveTaskReview(_: FormState, fd: FormData): Promise<FormState> {
+  const { team } = await requireCaptain();
+  try {
+    const taskId = str(fd, "taskId");
+    const comment = str(fd, "comment", 1000);
+    const { created } = await mutateDb((db) => {
+      const w = assertTeamValid(db, team);
+      return saveTaskReviewIn(db, { taskId, comment, actor: captainActor(w), teamId: w.id });
+    });
+    revalidateAll();
+    return { ok: created ? "Değerlendirme yorumu kaydedildi." : "Değerlendirme yorumu güncellendi." };
+  } catch (err) {
+    if (err instanceof UserError) return { error: err.message };
+    console.error(err);
+    return { error: "Beklenmeyen bir hata oluştu." };
+  }
+}
+
+/** Kaptanın kendi yazdığı değerlendirme yorumunu silmesi (aktivite kaydı düşülmez). */
+export async function captainDeleteTaskReview(fd: FormData): Promise<void> {
+  const { team } = await requireCaptain();
+  const taskId = str(fd, "taskId");
+  await mutateDb((db) => {
+    const w = db.teams.find((x) => x.id === team.id);
+    if (!w || w.archived || w.passwordVersion !== team.passwordVersion) return;
+    deleteTaskReviewIn(db, { taskId, actor: captainActor(w), teamId: w.id });
   });
   revalidateAll();
 }
@@ -169,8 +206,8 @@ export async function captainUpdateMember(_: FormState, fd: FormData): Promise<F
     const id = str(fd, "id");
     const data = memberFromForm(fd);
     await mutateDb((db) => {
-      assertTeamValid(db, team);
-      updateMemberIn(db, id, data, team.id);
+      const w = assertTeamValid(db, team);
+      updateMemberIn(db, id, data, team.id, captainActor(w));
       log(db, team.id, `${data.fullName} bilgilerini güncelledi`);
     });
     revalidateAll();

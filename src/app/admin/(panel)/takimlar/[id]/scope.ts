@@ -8,9 +8,11 @@ import {
   assignTasks,
   deleteMember,
   deleteTask,
+  deleteTaskReview,
   resetMemberPassword,
   resetSingleMemberPassword,
   resetTeamPassword,
+  saveTaskReview,
   updateMember,
   updateTask,
 } from "@/app/actions/admin";
@@ -20,6 +22,7 @@ import type { TeamScope } from "@/lib/team-scope";
 
 export const adminTeamScope = (teamId: string): TeamScope => ({
   role: "admin",
+  viewer: { role: "admin" },
   base: `/admin/takimlar/${teamId}`,
   csvHref: `/admin/csv/${teamId}`,
   actions: {
@@ -29,6 +32,8 @@ export const adminTeamScope = (teamId: string): TeamScope => ({
     assignTasks,
     updateTask,
     deleteTask,
+    saveTaskReview,
+    deleteTaskReview,
     saveSession: adminSaveSession,
     deleteSession: adminDeleteSession,
     resetCaptainPassword: resetTeamPassword,

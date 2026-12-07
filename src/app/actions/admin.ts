@@ -11,6 +11,7 @@ import {
   advisorFromForm,
   assignTasksIn,
   createAdvisorIn,
+  deleteTaskReviewIn,
   passwordFrom,
   memberFromForm,
   normalizeName,
@@ -21,6 +22,7 @@ import {
   removeTeam,
   resetMemberPersonalPasswordIn,
   saveSessionIn,
+  saveTaskReviewIn,
   setAdvisorPassword,
   setAdvisorTeams,
   setTeamAdvisor,
@@ -29,9 +31,12 @@ import {
   updateTaskIn,
   UserError,
   validateAdvisor,
+  type AuthorityActor,
   type SaveSessionInput,
   type TaskTarget,
 } from "@/lib/mutations";
+
+const ADMIN_ACTOR: AuthorityActor = { role: "admin" };
 import type { Database } from "@/lib/types";
 
 function revalidateAll() {
@@ -245,7 +250,7 @@ export async function updateMember(_: FormState, fd: FormData): Promise<FormStat
   return run(async () => {
     const id = str(fd, "id");
     const data = memberFromForm(fd);
-    await mutateDb((db) => updateMemberIn(db, id, data));
+    await mutateDb((db) => updateMemberIn(db, id, data, undefined, ADMIN_ACTOR));
   });
 }
 
@@ -357,7 +362,7 @@ export async function assignTasks(_: FormState, fd: FormData): Promise<FormState
   return run(async () => {
     const target = parseTarget(str(fd, "target", 100));
     const input = taskFields(fd);
-    const count = await mutateDb((db) => assignTasksIn(db, target, input));
+    const count = await mutateDb((db) => assignTasksIn(db, target, input, ADMIN_ACTOR));
     return `Görev ${count} üyeye atandı.`;
   });
 }
@@ -366,14 +371,30 @@ export async function updateTask(_: FormState, fd: FormData): Promise<FormState>
   return run(async () => {
     const id = str(fd, "id");
     const input = taskFields(fd);
-    await mutateDb((db) => updateTaskIn(db, id, input));
+    await mutateDb((db) => updateTaskIn(db, id, input, undefined, ADMIN_ACTOR));
   });
 }
 
 export async function deleteTask(fd: FormData): Promise<void> {
   await requireAdmin();
   const id = str(fd, "id");
-  await mutateDb((db) => removeTaskIn(db, id));
+  await mutateDb((db) => removeTaskIn(db, id, ADMIN_ACTOR));
+  revalidateAll();
+}
+
+export async function saveTaskReview(_: FormState, fd: FormData): Promise<FormState> {
+  return run(async () => {
+    const taskId = str(fd, "taskId");
+    const comment = str(fd, "comment", 1000);
+    const { created } = await mutateDb((db) => saveTaskReviewIn(db, { taskId, comment, actor: ADMIN_ACTOR }));
+    return created ? "Değerlendirme yorumu kaydedildi." : "Değerlendirme yorumu güncellendi.";
+  });
+}
+
+export async function deleteTaskReview(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const taskId = str(fd, "taskId");
+  await mutateDb((db) => deleteTaskReviewIn(db, { taskId, actor: ADMIN_ACTOR }));
   revalidateAll();
 }
 

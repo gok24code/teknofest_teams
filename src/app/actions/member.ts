@@ -5,7 +5,15 @@ import { revalidatePath } from "next/cache";
 import { createMemberSession, isMemberSessionValid, requireMember } from "@/lib/auth";
 import { mutateDb } from "@/lib/db";
 import { str, type FormState } from "@/lib/forms";
-import { logActivity, memberFromForm, reportTaskIn, updateMemberIn, UserError } from "@/lib/mutations";
+import {
+  logActivity,
+  markAllNotificationsReadIn,
+  markNotificationReadIn,
+  memberFromForm,
+  reportTaskIn,
+  updateMemberIn,
+  UserError,
+} from "@/lib/mutations";
 import type { Database, Member, Team } from "@/lib/types";
 
 /**
@@ -114,4 +122,34 @@ export async function memberChangePassword(_: FormState, fd: FormData): Promise<
     console.error(err);
     return { error: "Beklenmeyen bir hata oluştu." };
   }
+}
+
+/** Üyenin tek bir bildirimini okundu olarak işaretler. */
+export async function memberMarkNotificationRead(fd: FormData): Promise<void> {
+  const { member, team } = await requireMember();
+  const id = str(fd, "id");
+  if (!id) return;
+  await mutateDb((db) => {
+    try {
+      assertMemberSession(db, member, team);
+    } catch {
+      return;
+    }
+    markNotificationReadIn(db, member.id, id);
+  });
+  revalidatePath("/uye", "layout");
+}
+
+/** Üyenin tüm okunmamış bildirimlerini okundu olarak işaretler. */
+export async function memberMarkAllNotificationsRead(): Promise<void> {
+  const { member, team } = await requireMember();
+  await mutateDb((db) => {
+    try {
+      assertMemberSession(db, member, team);
+    } catch {
+      return;
+    }
+    markAllNotificationsReadIn(db, member.id);
+  });
+  revalidatePath("/uye", "layout");
 }

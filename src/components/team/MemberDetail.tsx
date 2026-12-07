@@ -1,6 +1,6 @@
 import { formatDate, memberStats, pct, sessionsOf, taskSummary, tasksOfMember } from "@/lib/stats";
 import type { TeamScope } from "@/lib/team-scope";
-import { UNIT_LABELS, type Database, type Member, type Team } from "@/lib/types";
+import { reviewForViewer, UNIT_LABELS, type Database, type Member, type Team } from "@/lib/types";
 import { AdminTaskItem, TaskAssignForm } from "../AdminTasks";
 import { ActionForm, ConfirmForm, SubmitButton } from "../forms";
 import { MemberEditForm } from "../MemberEditForm";
@@ -47,7 +47,15 @@ export function MemberDetail({ db, team, member: p, scope }: { db: Database; tea
         ) : (
           <ul className="mb-4 divide-y divide-navy-100">
             {tasks.map((t) => (
-              <AdminTaskItem key={t.id} task={t} updateTask={actions.updateTask} deleteTask={actions.deleteTask} />
+              <AdminTaskItem
+                key={t.id}
+                task={t}
+                updateTask={actions.updateTask}
+                deleteTask={actions.deleteTask}
+                myReview={reviewForViewer(t, scope.viewer)}
+                saveReview={actions.saveTaskReview}
+                deleteReview={actions.deleteTaskReview}
+              />
             ))}
           </ul>
         )}

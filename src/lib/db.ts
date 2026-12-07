@@ -68,6 +68,7 @@ const withDefaults = (db: Database): Database => {
   db.tasks ??= [];
   db.advisors ??= [];
   db.activity ??= [];
+  db.notifications ??= [];
   return db;
 };
 

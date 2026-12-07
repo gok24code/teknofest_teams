@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { captainAssignTasks, captainDeleteTask, captainUpdateTask } from "@/app/actions/captain";
+import { captainAssignTasks, captainDeleteTask, captainDeleteTaskReview, captainSaveTaskReview, captainUpdateTask } from "@/app/actions/captain";
 import { AdminTaskItem, TaskAssignForm } from "@/components/AdminTasks";
 import { Empty, StatCard } from "@/components/ui";
 import { requireCaptain } from "@/lib/auth";
-import { UNIT_LABELS } from "@/lib/types";
+import { reviewForViewer, UNIT_LABELS } from "@/lib/types";
 import { formatDate, nextWeek, pct, sessionsOf, membersOf, memberStats, taskSummary, tasksOfTeam, teamStats } from "@/lib/stats";
 
 export default async function CaptainHome() {
@@ -68,7 +68,16 @@ export default async function CaptainHome() {
                 <h3 className="mb-2 text-sm font-semibold text-navy-700">Tamamlanan ({completed.length})</h3>
                 <ul className="card divide-y divide-navy-100 px-4">
                   {completed.map((t) => (
-                    <AdminTaskItem key={t.id} task={t} owner={owner(t.memberId)} updateTask={captainUpdateTask} deleteTask={captainDeleteTask} />
+                    <AdminTaskItem
+                      key={t.id}
+                      task={t}
+                      owner={owner(t.memberId)}
+                      updateTask={captainUpdateTask}
+                      deleteTask={captainDeleteTask}
+                      myReview={reviewForViewer(t, { role: "captain" })}
+                      saveReview={captainSaveTaskReview}
+                      deleteReview={captainDeleteTaskReview}
+                    />
                   ))}
                 </ul>
               </div>

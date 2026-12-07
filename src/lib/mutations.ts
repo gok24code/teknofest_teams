@@ -4,16 +4,39 @@ import { newId, now } from "./db";
 import { str } from "./forms";
 import {
   isUnit,
+  reviewForViewer,
+  TASK_STATUS_LABELS,
+  taskStatus,
   type Activity,
   type Advisor,
   type AttendanceStatus,
   type Database,
   type Member,
+  type MemberNotification,
+  type MemberNotificationKind,
   type ReportAuthor,
+  type ReviewViewer,
   type SaveSessionInput,
   type Task,
   type Unit,
 } from "./types";
+
+/** Üyeye yönelik değişiklikleri yapan yetkili bilgisi (bildirim ve gizli değerlendirmeler için). */
+export interface AuthorityActor {
+  role: ReportAuthor;
+  /** Danışman için danışman id'si; admin ve kaptan için tanımsız. */
+  id?: string;
+  /** Görünen ad (ör. danışmanın unvanlı adı veya kaptan adı). */
+  name?: string;
+}
+
+const viewerOf = (actor: AuthorityActor): ReviewViewer => {
+  if (actor.role === "advisor") {
+    if (!actor.id) throw new UserError("Danışman kimliği doğrulanamadı.");
+    return { role: "advisor", advisorId: actor.id };
+  }
+  return { role: actor.role };
+};
 
 export type { SaveSessionInput };
 
@@ -136,11 +159,28 @@ export function memberFromForm(fd: FormData): ValidMember {
 }
 
 /** Üyenin bilgilerini günceller; `teamId` verilirse üye o takımda olmalıdır. */
-export function updateMemberIn(db: Database, memberId: string, data: ValidMember, teamId?: string) {
+export function updateMemberIn(db: Database, memberId: string, data: ValidMember, teamId?: string, actor?: AuthorityActor) {
   const p = db.members.find((x) => x.id === memberId && (!teamId || x.teamId === teamId));
   if (!p) throw new UserError("Üye bulunamadı.");
   if (findDuplicate(db, p.teamId, data, memberId)) throw new UserError("Bu takımda aynı kişi zaten kayıtlı.");
+  const prevDuty = p.duty ?? "";
   Object.assign(p, { studentNo: undefined, email: undefined, phone: undefined, department: undefined, duty: undefined }, data);
+  const nextDuty = p.duty ?? "";
+  if (actor && prevDuty !== nextDuty) {
+    const detail = !prevDuty
+      ? `Yeni görev alanı: ${nextDuty}`
+      : !nextDuty
+        ? `Önceki görev alanı kaldırıldı: ${prevDuty}`
+        : `Önceki: ${prevDuty}\nYeni: ${nextDuty}`;
+    notifyMember(db, {
+      memberId: p.id,
+      teamId: p.teamId,
+      kind: "duty_updated",
+      actor,
+      title: "Uygulama planındaki göreviniz güncellendi",
+      detail,
+    });
+  }
 }
 
 /** Üyenin kişisel şifresini sıfırlayıp takımın ortak üye şifresine geri çeker; açık oturumlarını kapatır. */
@@ -182,6 +222,7 @@ export function removeTeam(db: Database, teamId: string) {
   db.members = db.members.filter((p) => p.teamId !== teamId);
   db.sessions = db.sessions.filter((s) => s.teamId !== teamId);
   db.tasks = db.tasks.filter((t) => t.teamId !== teamId);
+  db.notifications = db.notifications.filter((n) => n.teamId !== teamId);
 }
 
 /** Üyeyi ve rapor kayıtlarını siler. */
@@ -190,6 +231,7 @@ export function removeMember(db: Database, memberId: string) {
   if (!p) return;
   db.members = db.members.filter((x) => x.id !== memberId);
   db.tasks = db.tasks.filter((t) => t.memberId !== memberId);
+  db.notifications = db.notifications.filter((n) => n.memberId !== memberId);
   for (const s of db.sessions) {
     if (s.teamId !== p.teamId) continue;
     delete s.attendance[memberId];
@@ -274,7 +316,7 @@ function validateTask(input: TaskInput): { title: string; description?: string }
 }
 
 /** Hedef kapsamdaki (arşivlenmemiş takımlardaki) üyelere birer görev atar; atanan sayısını döner. */
-export function assignTasksIn(db: Database, target: TaskTarget, input: TaskInput): number {
+export function assignTasksIn(db: Database, target: TaskTarget, input: TaskInput, actor?: AuthorityActor): number {
   const v = validateTask(input);
   const activeTeams = new Set(db.teams.filter((t) => !t.archived).map((t) => t.id));
   let members = db.members.filter((m) => activeTeams.has(m.teamId));
@@ -286,20 +328,151 @@ export function assignTasksIn(db: Database, target: TaskTarget, input: TaskInput
   if (members.length === 0) throw new UserError("Görev atanacak üye bulunamadı.");
   const t = now();
   for (const m of members) {
-    db.tasks.push({ id: newId(), teamId: m.teamId, memberId: m.id, ...v, assignedAt: t, progress: 0, done: false, updatedAt: t });
+    const taskId = newId();
+    db.tasks.push({ id: taskId, teamId: m.teamId, memberId: m.id, ...v, assignedAt: t, progress: 0, done: false, updatedAt: t });
+    if (actor) {
+      notifyMember(db, {
+        memberId: m.id,
+        teamId: m.teamId,
+        taskId,
+        kind: "task_assigned",
+        actor,
+        title: `Yeni görev atandı: “${v.title}”`,
+        detail: v.description,
+      });
+    }
   }
   return members.length;
 }
 
 /** Görevin başlık ve açıklamasını günceller; `teamId` verilirse görev o takımda olmalıdır. */
-export function updateTaskIn(db: Database, taskId: string, input: TaskInput, teamId?: string) {
+export function updateTaskIn(db: Database, taskId: string, input: TaskInput, teamId?: string, actor?: AuthorityActor) {
   const task = db.tasks.find((x) => x.id === taskId && (!teamId || x.teamId === teamId));
   if (!task) throw new UserError("Görev bulunamadı.");
-  Object.assign(task, validateTask(input), { updatedAt: now() });
+  const prevTitle = task.title;
+  const prevDesc = task.description ?? "";
+  const v = validateTask(input);
+  Object.assign(task, v, { updatedAt: now() });
+  const nextDesc = task.description ?? "";
+  if (actor && (prevTitle !== task.title || prevDesc !== nextDesc)) {
+    const parts: string[] = [];
+    if (prevTitle !== task.title) parts.push(`Başlık değişti: “${prevTitle}” → “${task.title}”`);
+    if (prevDesc !== nextDesc) {
+      if (!prevDesc) parts.push(`Açıklama eklendi: ${nextDesc}`);
+      else if (!nextDesc) parts.push("Açıklama kaldırıldı.");
+      else parts.push(`Açıklama güncellendi: ${nextDesc}`);
+    }
+    notifyMember(db, {
+      memberId: task.memberId,
+      teamId: task.teamId,
+      taskId: task.id,
+      kind: "task_updated",
+      actor,
+      title: `Görev güncellendi: “${task.title}”`,
+      detail: parts.join("\n"),
+    });
+  }
 }
 
-export function removeTaskIn(db: Database, taskId: string) {
-  db.tasks = db.tasks.filter((x) => x.id !== taskId);
+export function removeTaskIn(db: Database, taskId: string, actor?: AuthorityActor, teamId?: string) {
+  const task = db.tasks.find((x) => x.id === taskId && (!teamId || x.teamId === teamId));
+  if (!task) return;
+  db.tasks = db.tasks.filter((x) => x.id !== task.id);
+  if (actor) {
+    const st = taskStatus(task);
+    const statusText = st === "progress" ? `${TASK_STATUS_LABELS[st]} (%${task.progress})` : TASK_STATUS_LABELS[st];
+    notifyMember(db, {
+      memberId: task.memberId,
+      teamId: task.teamId,
+      kind: "task_deleted",
+      actor,
+      title: `Görev kaldırıldı: “${task.title}”`,
+      detail: `Önceki durum: ${statusText}`,
+    });
+  }
+}
+
+/**
+ * Tamamlanmış bir görev için yetkilinin gizli değerlendirme yorumunu ekler veya günceller.
+ * Her yetkili rol (danışman için kendi hesabı) görev başına en fazla 1 yorum tutar.
+ * Gizlilik gereği aktivite akışına (`db.activity`) kayıt düşülmez; yalnızca üyeye bildirim gider.
+ */
+export function saveTaskReviewIn(
+  db: Database,
+  input: { taskId: string; comment: string; actor: AuthorityActor; teamId?: string },
+): { created: boolean } {
+  const task = db.tasks.find((x) => x.id === input.taskId && (!input.teamId || x.teamId === input.teamId));
+  if (!task) throw new UserError("Görev bulunamadı.");
+  if (!task.done) throw new UserError("Yalnızca tamamlanmış görevlere değerlendirme yorumu yazılabilir.");
+  const comment = String(input.comment ?? "").trim();
+  if (!comment) throw new UserError("Değerlendirme yorumu boş olamaz.");
+  if (comment.length > 1000) throw new UserError("Değerlendirme yorumu en fazla 1000 karakter olabilir.");
+
+  const viewer = viewerOf(input.actor);
+  const existing = reviewForViewer(task, viewer);
+  const t = now();
+
+  if (existing) {
+    const changed = existing.comment !== comment;
+    existing.comment = comment;
+    existing.authorName = input.actor.name;
+    existing.updatedAt = t;
+    if (changed) {
+      notifyMember(db, {
+        memberId: task.memberId,
+        teamId: task.teamId,
+        taskId: task.id,
+        kind: "review_updated",
+        actor: input.actor,
+        title: `Değerlendirme yorumu güncellendi: “${task.title}”`,
+        detail: comment,
+      });
+    }
+    return { created: false };
+  }
+
+  task.reviews ??= [];
+  task.reviews.push({
+    id: newId(),
+    authorRole: input.actor.role,
+    authorId: input.actor.role === "advisor" ? input.actor.id : undefined,
+    authorName: input.actor.name,
+    comment,
+    createdAt: t,
+    updatedAt: t,
+  });
+  notifyMember(db, {
+    memberId: task.memberId,
+    teamId: task.teamId,
+    taskId: task.id,
+    kind: "review_added",
+    actor: input.actor,
+    title: `Tamamlanan görev değerlendirildi: “${task.title}”`,
+    detail: comment,
+  });
+  return { created: true };
+}
+
+/** Yetkilinin kendi yazdığı değerlendirme yorumunu siler. Aktivite akışına kayıt düşülmez. */
+export function deleteTaskReviewIn(
+  db: Database,
+  input: { taskId: string; actor: AuthorityActor; teamId?: string },
+): boolean {
+  const task = db.tasks.find((x) => x.id === input.taskId && (!input.teamId || x.teamId === input.teamId));
+  if (!task || !task.reviews?.length) return false;
+  const viewer = viewerOf(input.actor);
+  const existing = reviewForViewer(task, viewer);
+  if (!existing) return false;
+  task.reviews = task.reviews.filter((r) => r.id !== existing.id);
+  notifyMember(db, {
+    memberId: task.memberId,
+    teamId: task.teamId,
+    taskId: task.id,
+    kind: "review_deleted",
+    actor: input.actor,
+    title: `Değerlendirme yorumu kaldırıldı: “${task.title}”`,
+  });
+  return true;
 }
 
 /** Üyenin kendi görevine ilişkin bildirimi: yüzde, tamamlandı bilgisi ve not. */
@@ -426,5 +599,65 @@ export function logActivity(db: Database, entry: Omit<Activity, "id" | "at">) {
   if (entry.actor === "advisor" && entry.actorId) {
     const a = db.advisors.find((x) => x.id === entry.actorId);
     if (a) a.lastActiveAt = at;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Üye bildirimleri / denetim kayıtları                                */
+/* ------------------------------------------------------------------ */
+
+const MAX_NOTIFICATIONS_PER_MEMBER = 100;
+
+/**
+ * Üyenin kişisel bildirim/denetim paneline kayıt ekler.
+ * Yalnızca ilgili üyeye görünür; başka rollerin gizli yorumları buradan diğer yetkililere sızmaz.
+ */
+export function notifyMember(
+  db: Database,
+  entry: {
+    memberId: string;
+    teamId: string;
+    taskId?: string;
+    kind: MemberNotificationKind;
+    actor: AuthorityActor;
+    title: string;
+    detail?: string;
+  },
+) {
+  const item: MemberNotification = {
+    id: newId(),
+    memberId: entry.memberId,
+    teamId: entry.teamId,
+    taskId: entry.taskId,
+    kind: entry.kind,
+    actorRole: entry.actor.role,
+    actorId: entry.actor.role === "advisor" ? entry.actor.id : undefined,
+    actorName: entry.actor.name,
+    title: entry.title.slice(0, 240),
+    detail: entry.detail ? entry.detail.slice(0, 1200) : undefined,
+    at: now(),
+  };
+  db.notifications.push(item);
+
+  // Üye başına en yeni 100 bildirimi tut; eski kayıtları kırp.
+  const memberIds = db.notifications
+    .map((n, idx) => ({ n, idx }))
+    .filter(({ n }) => n.memberId === entry.memberId);
+  if (memberIds.length > MAX_NOTIFICATIONS_PER_MEMBER) {
+    const dropCount = memberIds.length - MAX_NOTIFICATIONS_PER_MEMBER;
+    const dropSet = new Set(memberIds.slice(0, dropCount).map(({ n }) => n.id));
+    db.notifications = db.notifications.filter((n) => !dropSet.has(n.id));
+  }
+}
+
+export function markNotificationReadIn(db: Database, memberId: string, notificationId: string) {
+  const n = db.notifications.find((x) => x.id === notificationId && x.memberId === memberId);
+  if (n && !n.readAt) n.readAt = now();
+}
+
+export function markAllNotificationsReadIn(db: Database, memberId: string) {
+  const t = now();
+  for (const n of db.notifications) {
+    if (n.memberId === memberId && !n.readAt) n.readAt = t;
   }
 }

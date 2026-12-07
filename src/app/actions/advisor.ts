@@ -9,6 +9,7 @@ import { str, type FormState } from "@/lib/forms";
 import {
   addMembers,
   assignTasksIn,
+  deleteTaskReviewIn,
   logActivity,
   memberFromForm,
   parseMembersJson,
@@ -17,12 +18,14 @@ import {
   removeTaskIn,
   resetMemberPersonalPasswordIn,
   saveSessionIn,
+  saveTaskReviewIn,
   updateMemberIn,
   updateTaskIn,
   UserError,
+  type AuthorityActor,
   type SaveSessionInput,
 } from "@/lib/mutations";
-import type { Advisor, Database, Team } from "@/lib/types";
+import { advisorLabel, type Advisor, type Database, type Team } from "@/lib/types";
 
 /**
  * Danışmanın yetkileri: sorumlu olduğu (arşivlenmemiş) takımlarda üye, görev,
@@ -49,6 +52,11 @@ function ownTeam(db: Database, { advisor }: Session, teamId: string | undefined)
 
 const log = (db: Database, { advisor }: Session, teamId: string, text: string) =>
   logActivity(db, { actor: "advisor", actorId: advisor.id, teamId, text });
+
+const actorOf = (db: Database, { advisor }: Session): AuthorityActor => {
+  const fresh = db.advisors.find((x) => x.id === advisor.id) ?? advisor;
+  return { role: "advisor", id: fresh.id, name: advisorLabel(fresh) };
+};
 
 function revalidateAll() {
   revalidatePath("/danisman", "layout");
@@ -112,7 +120,7 @@ export async function advisorUpdateMember(_: FormState, fd: FormData): Promise<F
     await mutateDb((db) => {
       const teamId = db.members.find((m) => m.id === id)?.teamId;
       ownTeam(db, s, teamId);
-      updateMemberIn(db, id, data, teamId);
+      updateMemberIn(db, id, data, teamId, actorOf(db, s));
       log(db, s, teamId!, `${data.fullName} bilgilerini güncelledi`);
     });
   });
@@ -143,7 +151,7 @@ export async function advisorAssignTasks(_: FormState, fd: FormData): Promise<Fo
     const count = await mutateDb((db) => {
       const teamId = kind === "team" ? targetId : db.members.find((m) => m.id === targetId)?.teamId;
       ownTeam(db, s, teamId);
-      const n = assignTasksIn(db, kind === "team" ? { kind: "team", teamId: teamId! } : { kind: "member", memberId: targetId }, input);
+      const n = assignTasksIn(db, kind === "team" ? { kind: "team", teamId: teamId! } : { kind: "member", memberId: targetId }, input, actorOf(db, s));
       log(db, s, teamId!, `Görev atadı: “${input.title}” (${n} üye)`);
       return n;
     });
@@ -157,7 +165,7 @@ export async function advisorUpdateTask(_: FormState, fd: FormData): Promise<For
     const input = { title: str(fd, "title", 150), description: str(fd, "description", 1000) };
     await mutateDb((db) => {
       const team = ownTeam(db, s, db.tasks.find((t) => t.id === id)?.teamId);
-      updateTaskIn(db, id, input);
+      updateTaskIn(db, id, input, team.id, actorOf(db, s));
       log(db, s, team.id, `Görevi düzenledi: “${input.title}”`);
     });
   });
@@ -169,8 +177,34 @@ export async function advisorDeleteTask(fd: FormData): Promise<void> {
     mutateDb((db) => {
       const task = db.tasks.find((t) => t.id === id);
       const team = ownTeam(db, s, task?.teamId);
-      removeTaskIn(db, id);
+      removeTaskIn(db, id, actorOf(db, s), team.id);
       log(db, s, team.id, `Görevi sildi: “${task!.title}”`);
+    }),
+  );
+}
+
+/** Danışmanın tamamlanmış göreve gizli değerlendirme yorumu eklemesi/güncellemesi (aktivite kaydı düşülmez). */
+export async function advisorSaveTaskReview(_: FormState, fd: FormData): Promise<FormState> {
+  return run(async (s) => {
+    const taskId = str(fd, "taskId");
+    const comment = str(fd, "comment", 1000);
+    const { created } = await mutateDb((db) => {
+      const task = db.tasks.find((t) => t.id === taskId);
+      const team = ownTeam(db, s, task?.teamId);
+      return saveTaskReviewIn(db, { taskId, comment, actor: actorOf(db, s), teamId: team.id });
+    });
+    return created ? "Değerlendirme yorumu kaydedildi." : "Değerlendirme yorumu güncellendi.";
+  });
+}
+
+/** Danışmanın kendi yazdığı değerlendirme yorumunu silmesi (aktivite kaydı düşülmez). */
+export async function advisorDeleteTaskReview(fd: FormData): Promise<void> {
+  const taskId = str(fd, "taskId");
+  await runVoid((s) =>
+    mutateDb((db) => {
+      const task = db.tasks.find((t) => t.id === taskId);
+      const team = ownTeam(db, s, task?.teamId);
+      deleteTaskReviewIn(db, { taskId, actor: actorOf(db, s), teamId: team.id });
     }),
   );
 }

@@ -73,6 +73,20 @@ export interface Session {
   updatedAt: string;
 }
 
+/** Tamamlanmış bir göreve yetkili (admin, danışman veya kaptan) tarafından yazılan gizli değerlendirme yorumu. */
+export interface TaskReview {
+  id: string;
+  /** Yorumu yazan yetkili rolü. */
+  authorRole: ReportAuthor;
+  /** Danışman için danışman id'si; admin ve kaptan için tanımsız. */
+  authorId?: string;
+  /** Yazarın o anki görünen adı (danışman sonradan silinse bile üyeye gösterilebilsin). */
+  authorName?: string;
+  comment: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** Yönetimin bir üyeye atadığı görev. Toplu atamada her üye için ayrı kayıt oluşur. */
 export interface Task {
   id: string;
@@ -87,6 +101,8 @@ export interface Task {
   done: boolean;
   completionNote?: string;
   completedAt?: string;
+  /** Yalnızca tamamlanmış görevlerdeki gizli değerlendirme yorumları (her yetkili rol başına en fazla 1). */
+  reviews?: TaskReview[];
   updatedAt: string;
 }
 
@@ -135,6 +151,57 @@ export interface Activity {
   text: string;
 }
 
+export type MemberNotificationKind =
+  | "task_assigned"
+  | "task_updated"
+  | "task_deleted"
+  | "review_added"
+  | "review_updated"
+  | "review_deleted"
+  | "duty_updated";
+
+export const NOTIFICATION_KIND_LABELS: Record<MemberNotificationKind, string> = {
+  task_assigned: "Yeni görev",
+  task_updated: "Görev güncellendi",
+  task_deleted: "Görev kaldırıldı",
+  review_added: "Değerlendirme",
+  review_updated: "Değerlendirme güncellendi",
+  review_deleted: "Değerlendirme kaldırıldı",
+  duty_updated: "Görev alanı değişti",
+};
+
+/** Üyenin kendi denetim ve bildirim panelinde gördüğü değişiklik kaydı (yalnızca ilgili üyeye görünür). */
+export interface MemberNotification {
+  id: string;
+  memberId: string;
+  teamId: string;
+  taskId?: string;
+  kind: MemberNotificationKind;
+  actorRole: ReportAuthor;
+  actorId?: string;
+  actorName?: string;
+  title: string;
+  detail?: string;
+  at: string;
+  readAt?: string;
+}
+
+/** Değerlendirme yorumunu görüntüleyen veya yazan yetkili kimliği. */
+export type ReviewViewer =
+  | { role: "admin" }
+  | { role: "captain" }
+  | { role: "advisor"; advisorId: string };
+
+/** Bir yetkiliye yalnızca kendi yazdığı değerlendirme yorumunu döner (diğer yetkililerin yorumları asla dönmez). */
+export function reviewForViewer(task: Pick<Task, "reviews">, viewer: ReviewViewer): TaskReview | undefined {
+  if (!task.reviews?.length) return undefined;
+  return task.reviews.find((r) =>
+    viewer.role === "advisor"
+      ? r.authorRole === "advisor" && r.authorId === viewer.advisorId
+      : r.authorRole === viewer.role,
+  );
+}
+
 export interface Database {
   version: 1;
   members: Member[];
@@ -143,9 +210,10 @@ export interface Database {
   tasks: Task[];
   advisors: Advisor[];
   activity: Activity[];
+  notifications: MemberNotification[];
 }
 
-export const emptyDatabase = (): Database => ({ version: 1, members: [], teams: [], sessions: [], tasks: [], advisors: [], activity: [] });
+export const emptyDatabase = (): Database => ({ version: 1, members: [], teams: [], sessions: [], tasks: [], advisors: [], activity: [], notifications: [] });
 
 /** Danışmanın tam adı, varsa unvanıyla. */
 export const advisorLabel = (a: Pick<Advisor, "fullName" | "title">) => (a.title ? `${a.title} ${a.fullName}` : a.fullName);

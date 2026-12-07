@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { assignTasks, deleteTask, updateTask } from "@/app/actions/admin";
+import { assignTasks, deleteTask, deleteTaskReview, saveTaskReview, updateTask } from "@/app/actions/admin";
 import { AdminTaskItem, TaskAssignForm } from "@/components/AdminTasks";
 import { Empty, PageHeader, StatCard } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { readDb } from "@/lib/db";
 import { pct, taskSummary } from "@/lib/stats";
-import { TASK_STATUS_LABELS, taskStatus, type TaskStatus } from "@/lib/types";
+import { reviewForViewer, TASK_STATUS_LABELS, taskStatus, type TaskStatus } from "@/lib/types";
 
 export const metadata = { title: "Görevler" };
 
@@ -89,6 +89,9 @@ export default async function TasksPage({
                   task={t}
                   updateTask={updateTask}
                   deleteTask={deleteTask}
+                  myReview={reviewForViewer(t, { role: "admin" })}
+                  saveReview={saveTaskReview}
+                  deleteReview={deleteTaskReview}
                   owner={
                     <>
                       <span className="font-semibold text-navy-800">{m?.fullName ?? "?"}</span> · {teamById.get(t.teamId)?.title}

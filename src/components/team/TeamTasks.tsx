@@ -1,6 +1,6 @@
 import { membersOf, pct, taskSummary, tasksOfTeam } from "@/lib/stats";
 import type { TeamScope } from "@/lib/team-scope";
-import type { Database, Team } from "@/lib/types";
+import { reviewForViewer, type Database, type Team } from "@/lib/types";
 import { AdminTaskItem, TaskAssignForm } from "../AdminTasks";
 import { Empty, StatCard } from "../ui";
 
@@ -12,7 +12,7 @@ export function TeamTasks({ db, team, scope }: { db: Database; team: Team; scope
   const open = tasks.filter((t) => !t.done);
   const completed = tasks.filter((t) => t.done);
   const name = new Map(members.map((m) => [m.id, m.fullName]));
-  const { updateTask, deleteTask } = scope.actions;
+  const { updateTask, deleteTask, saveTaskReview, deleteTaskReview } = scope.actions;
   const owner = (memberId: string) => <span className="font-semibold text-navy-800">{name.get(memberId) ?? "?"}</span>;
 
   return (
@@ -61,7 +61,16 @@ export function TeamTasks({ db, team, scope }: { db: Database; team: Team; scope
           ) : (
             <ul className="divide-y divide-navy-100">
               {completed.map((t) => (
-                <AdminTaskItem key={t.id} task={t} owner={owner(t.memberId)} updateTask={updateTask} deleteTask={deleteTask} />
+                <AdminTaskItem
+                  key={t.id}
+                  task={t}
+                  owner={owner(t.memberId)}
+                  updateTask={updateTask}
+                  deleteTask={deleteTask}
+                  myReview={reviewForViewer(t, scope.viewer)}
+                  saveReview={saveTaskReview}
+                  deleteReview={deleteTaskReview}
+                />
               ))}
             </ul>
           )}
