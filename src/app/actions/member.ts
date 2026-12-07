@@ -124,7 +124,7 @@ export async function memberChangePassword(_: FormState, fd: FormData): Promise<
   }
 }
 
-/** Üyenin tek bir bildirimini okundu olarak işaretler. */
+/** Üyenin tek bir bildirimini okundu olarak işaretler ve siler. */
 export async function memberMarkNotificationRead(fd: FormData): Promise<void> {
   const { member, team } = await requireMember();
   const id = str(fd, "id");
@@ -140,7 +140,7 @@ export async function memberMarkNotificationRead(fd: FormData): Promise<void> {
   revalidatePath("/uye", "layout");
 }
 
-/** Üyenin tüm okunmamış bildirimlerini okundu olarak işaretler. */
+/** Üyenin tüm bildirimlerini okundu olarak işaretler ve siler. */
 export async function memberMarkAllNotificationsRead(): Promise<void> {
   const { member, team } = await requireMember();
   await mutateDb((db) => {

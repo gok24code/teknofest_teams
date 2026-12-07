@@ -42,14 +42,13 @@ export default async function MemberNotificationsPage({
   const { member, team, db } = await requireMember();
   const { filtre = "" } = await searchParams;
   const all = notificationsOfMember(db, member.id);
-  const unreadCount = all.filter((n) => !n.readAt).length;
   const taskCount = all.filter((n) => TASK_KINDS.has(n.kind)).length;
   const reviewCount = all.filter((n) => REVIEW_KINDS.has(n.kind)).length;
+  const activeFilter = filtre === "gorev" || filtre === "degerlendirme" ? filtre : "";
 
   const shown = all.filter((n) => {
-    if (filtre === "okunmamis") return !n.readAt;
-    if (filtre === "gorev") return TASK_KINDS.has(n.kind);
-    if (filtre === "degerlendirme") return REVIEW_KINDS.has(n.kind);
+    if (activeFilter === "gorev") return TASK_KINDS.has(n.kind);
+    if (activeFilter === "degerlendirme") return REVIEW_KINDS.has(n.kind);
     return true;
   });
 
@@ -68,7 +67,7 @@ export default async function MemberNotificationsPage({
   };
 
   const chip = (key: string, label: string, count: number) => {
-    const active = filtre === key;
+    const active = activeFilter === key;
     const href = key ? `/uye/bildirimler?filtre=${key}` : "/uye/bildirimler";
     return (
       <Link key={key || "all"} href={href} className={active ? "btn-accent text-xs" : "btn-ghost text-xs"}>
@@ -83,13 +82,13 @@ export default async function MemberNotificationsPage({
         <div>
           <h1 className="text-xl font-bold text-navy-900">Bildirim ve Denetim Paneli</h1>
           <p className="mt-1 text-sm text-navy-700/70">
-            Görevlerinizde yapılan tüm atamalar, başlık/açıklama güncellemeleri, silme işlemleri ve tamamlanan görev değerlendirmeleri burada listelenir.
+            Görevlerinizde yapılan atamalar, başlık/açıklama güncellemeleri, silme işlemleri ve tamamlanan görev değerlendirmeleri burada listelenir. Okundu olarak işaretlenen bildirimler silinir.
           </p>
         </div>
-        {unreadCount > 0 && (
+        {all.length > 0 && (
           <form action={memberMarkAllNotificationsRead}>
-            <SubmitButton className="btn-ghost text-xs" pendingText="İşaretleniyor…">
-              Tümünü okundu işaretle ({unreadCount})
+            <SubmitButton className="btn-ghost text-xs" pendingText="Siliniyor…">
+              Tümünü okundu işaretle ({all.length})
             </SubmitButton>
           </form>
         )}
@@ -97,7 +96,6 @@ export default async function MemberNotificationsPage({
 
       <div className="flex flex-wrap gap-2">
         {chip("", "Tümü", all.length)}
-        {chip("okunmamis", "Okunmamış", unreadCount)}
         {chip("gorev", "Görev değişiklikleri", taskCount)}
         {chip("degerlendirme", "Değerlendirmeler", reviewCount)}
       </div>
@@ -105,24 +103,21 @@ export default async function MemberNotificationsPage({
       {shown.length === 0 ? (
         <Empty>
           {all.length === 0
-            ? "Henüz bildiriminiz yok. Görevlerinizde veya değerlendirmelerinizde bir değişiklik olduğunda burada görünecektir."
+            ? "Okunmamış bildiriminiz yok. Görevlerinizde veya değerlendirmelerinizde bir değişiklik olduğunda burada görünecektir."
             : "Bu filtrede bildirim bulunamadı."}
         </Empty>
       ) : (
         <ul className="card divide-y divide-navy-100">
           {shown.map((n) => {
-            const unread = !n.readAt;
             const hasTask = Boolean(n.taskId && existingTaskIds.has(n.taskId));
             return (
               <li
                 key={n.id}
-                className={`space-y-2 px-4 py-4 ${unread ? "bg-sky-50/60" : ""}`}
+                className="space-y-2 bg-sky-50/60 px-4 py-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {unread && (
-                      <span className="inline-block h-2 w-2 rounded-full bg-accent-500" aria-label="Okunmamış" />
-                    )}
+                    <span className="inline-block h-2 w-2 rounded-full bg-accent-500" aria-label="Okunmamış" />
                     <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${KIND_BADGE[n.kind]}`}>
                       {NOTIFICATION_KIND_LABELS[n.kind]}
                     </span>
@@ -151,18 +146,12 @@ export default async function MemberNotificationsPage({
                       </Link>
                     )}
                   </div>
-                  {unread ? (
-                    <form action={memberMarkNotificationRead}>
-                      <input type="hidden" name="id" value={n.id} />
-                      <SubmitButton className="btn-ghost py-1 text-xs" pendingText="İşaretleniyor…">
-                        Okundu işaretle
-                      </SubmitButton>
-                    </form>
-                  ) : (
-                    <span className="text-navy-700/50" title={`Okunma: ${formatDateTime(n.readAt!)}`}>
-                      Okundu
-                    </span>
-                  )}
+                  <form action={memberMarkNotificationRead}>
+                    <input type="hidden" name="id" value={n.id} />
+                    <SubmitButton className="btn-ghost py-1 text-xs" pendingText="Siliniyor…">
+                      Okundu işaretle
+                    </SubmitButton>
+                  </form>
                 </div>
               </li>
             );

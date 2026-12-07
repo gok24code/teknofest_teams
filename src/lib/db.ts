@@ -68,7 +68,7 @@ const withDefaults = (db: Database): Database => {
   db.tasks ??= [];
   db.advisors ??= [];
   db.activity ??= [];
-  db.notifications ??= [];
+  db.notifications = (db.notifications ?? []).filter((n) => !n.readAt);
   return db;
 };
 

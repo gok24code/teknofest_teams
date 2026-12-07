@@ -183,6 +183,7 @@ export interface MemberNotification {
   title: string;
   detail?: string;
   at: string;
+  /** @deprecated Eski kayıtlardan kalma alan; okunan bildirimler artık silinir. */
   readAt?: string;
 }
 

@@ -650,14 +650,12 @@ export function notifyMember(
   }
 }
 
+/** Bildirim okunduğunda üyenin bildirim listesinden silinir. */
 export function markNotificationReadIn(db: Database, memberId: string, notificationId: string) {
-  const n = db.notifications.find((x) => x.id === notificationId && x.memberId === memberId);
-  if (n && !n.readAt) n.readAt = now();
+  db.notifications = db.notifications.filter((x) => !(x.id === notificationId && x.memberId === memberId));
 }
 
+/** Üyenin tüm bildirimlerini okundu sayarak siler. */
 export function markAllNotificationsReadIn(db: Database, memberId: string) {
-  const t = now();
-  for (const n of db.notifications) {
-    if (n.memberId === memberId && !n.readAt) n.readAt = t;
-  }
+  db.notifications = db.notifications.filter((x) => x.memberId !== memberId);
 }
