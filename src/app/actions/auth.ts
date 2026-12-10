@@ -15,6 +15,7 @@ import {
 } from "@/lib/auth";
 import { mutateDb, now, readDb } from "@/lib/db";
 import { str, type FormState } from "@/lib/forms";
+import { findActiveMembersByStudentNo } from "@/lib/mutations";
 import { clearFailures, clientIp, lockedMinutes, recordFailure } from "@/lib/ratelimit";
 
 // Takım bulunamadığında da bcrypt karşılaştırması yaparak geçersiz ve
@@ -53,20 +54,34 @@ export async function memberLogin(_: FormState, fd: FormData): Promise<FormState
   const locked = await lockedMinutes(key);
   if (locked) return { error: lockedMessage(locked) };
 
-  const teamId = str(fd, "team");
   const studentNo = str(fd, "studentNo", 30);
   const password = str(fd, "password", 200);
   const db = await readDb();
-  const team = db.teams.find((w) => !w.archived && w.id === teamId);
-  const member = team && studentNo ? db.members.find((m) => m.teamId === team.id && m.studentNo === studentNo) : undefined;
-  // Üye kendi şifresini belirlediyse onu, belirlemediyse takımın ortak üye şifresini doğrula.
-  const activeHash = member?.passwordHash ?? team?.memberPasswordHash;
-  const ok = await bcrypt.compare(password, activeHash ?? DUMMY_HASH);
+  const candidates = findActiveMembersByStudentNo(db, studentNo);
 
-  if (!team || !member || !activeHash || !ok) {
+  if (candidates.length === 0) {
+    await bcrypt.compare(password, DUMMY_HASH);
     await recordFailure(key);
-    return { error: "Takım, okul numarası veya şifre hatalı." };
+    return { error: "Okul numarası veya şifre hatalı." };
   }
+
+  // Eski veride aynı okul numarasıyla birden fazla aktif kayıt kalmışsa şifresi uyan tek kaydı bul.
+  const matched: typeof candidates = [];
+  for (const c of candidates) {
+    const activeHash = c.member.passwordHash ?? c.team.memberPasswordHash;
+    const ok = await bcrypt.compare(password, activeHash ?? DUMMY_HASH);
+    if (activeHash && ok) matched.push(c);
+  }
+
+  if (matched.length > 1) {
+    return { error: "Bu okul numarası birden fazla aktif takımda kayıtlı. Lütfen yöneticiniz veya danışmanınızla iletişime geçin." };
+  }
+  if (matched.length === 0) {
+    await recordFailure(key);
+    return { error: "Okul numarası veya şifre hatalı." };
+  }
+
+  const { member, team } = matched[0];
   await clearFailures(key);
   await createMemberSession(member, team);
   redirect("/uye");

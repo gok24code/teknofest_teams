@@ -98,7 +98,7 @@ export default async function MemberProfilePage() {
         </div>
         <p className="mb-4 text-sm text-navy-700/60">
           {member.passwordHash
-            ? "Kişisel şifreniz aktif. Aşağıdan şifrenizi değiştirebilirsiniz. Şifrenizi unutursanız yöneticiniz veya danışmanınız şifrenizi tekrar takımın ortak geçici şifresine sıfırlayabilir."
+            ? "Kişisel şifreniz aktif. Aşağıdan şifrenizi değiştirebilirsiniz. Şifrenizi unutursanız giriş ekranından kayıtlı telefonunuza SMS doğrulama kodu alarak sıfırlayabilir, ya da yöneticiniz veya danışmanınızdan takımın ortak geçici şifresine sıfırlamasını isteyebilirsiniz."
             : "Şu anda takımın ortak üye şifresini kullanıyorsunuz. Aşağıdan kendinize ait kişisel bir şifre belirleyebilirsiniz; belirledikten sonra girişlerde yalnızca kendi şifreniz geçerli olur."}
         </p>
         <ActionForm action={memberChangePassword} resetOnSuccess className="grid gap-4 sm:grid-cols-2">

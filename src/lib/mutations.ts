@@ -18,6 +18,7 @@ import {
   type ReviewViewer,
   type SaveSessionInput,
   type Task,
+  type Team,
   type Unit,
 } from "./types";
 
@@ -145,6 +146,42 @@ export function findDuplicate(db: Database, teamId: string, p: MemberInput, exce
   );
 }
 
+/**
+ * Arşivlenmemiş (aktif) başka bir takımda aynı okul numarasına sahip üye varsa döner.
+ * Üyeler takım seçmeden yalnızca okul numarasıyla giriş yaptığı için aktif takımlar
+ * genelinde okul numarası benzersiz olmalıdır.
+ */
+export function findActiveStudentNoConflict(
+  db: Database,
+  studentNo: string | undefined,
+  exceptMemberId?: string,
+  exceptTeamId?: string,
+): { member: Member; team: Team } | undefined {
+  if (!studentNo) return undefined;
+  const activeTeams = new Map(db.teams.filter((t) => !t.archived).map((t) => [t.id, t]));
+  for (const m of db.members) {
+    if (m.id === exceptMemberId) continue;
+    if (exceptTeamId && m.teamId === exceptTeamId) continue;
+    if (m.studentNo !== studentNo) continue;
+    const team = activeTeams.get(m.teamId);
+    if (team) return { member: m, team };
+  }
+  return undefined;
+}
+
+/** Aktif (arşivlenmemiş) takımlarda verilen okul numarasına sahip üye kayıtlarını döner. */
+export function findActiveMembersByStudentNo(db: Database, studentNo: string): { member: Member; team: Team }[] {
+  if (!studentNo) return [];
+  const activeTeams = new Map(db.teams.filter((t) => !t.archived).map((t) => [t.id, t]));
+  const matches: { member: Member; team: Team }[] = [];
+  for (const member of db.members) {
+    if (member.studentNo !== studentNo) continue;
+    const team = activeTeams.get(member.teamId);
+    if (team) matches.push({ member, team });
+  }
+  return matches;
+}
+
 /** Üye düzenleme formundaki alanları okuyup doğrular. */
 export function memberFromForm(fd: FormData): ValidMember {
   return validateMember({
@@ -163,6 +200,10 @@ export function updateMemberIn(db: Database, memberId: string, data: ValidMember
   const p = db.members.find((x) => x.id === memberId && (!teamId || x.teamId === teamId));
   if (!p) throw new UserError("Üye bulunamadı.");
   if (findDuplicate(db, p.teamId, data, memberId)) throw new UserError("Bu takımda aynı kişi zaten kayıtlı.");
+  const ownTeam = db.teams.find((t) => t.id === p.teamId);
+  if (ownTeam && !ownTeam.archived && findActiveStudentNoConflict(db, data.studentNo, memberId)) {
+    throw new UserError(`Bu okul numarası (${data.studentNo}) zaten başka bir aktif takımda kayıtlı.`);
+  }
   const prevDuty = p.duty ?? "";
   Object.assign(p, { studentNo: undefined, email: undefined, phone: undefined, department: undefined, duty: undefined }, data);
   const nextDuty = p.duty ?? "";
@@ -199,13 +240,22 @@ export function resetMemberPersonalPasswordIn(db: Database, memberId: string, te
   return p;
 }
 
-/** Üyeleri takıma ekler; aynı kişi zaten varsa atlar. */
+/** Üyeleri takıma ekler; aynı takımda zaten varsa atlar, başka aktif takımda çakışan okul no varsa reddeder. */
 export function addMembers(db: Database, teamId: string, rows: MemberInput[]) {
-  if (!db.teams.some((w) => w.id === teamId)) throw new UserError("Takım bulunamadı.");
+  const team = db.teams.find((w) => w.id === teamId);
+  if (!team) throw new UserError("Takım bulunamadı.");
+  const validated = rows.map((row) => validateMember(row));
+  if (!team.archived) {
+    for (const p of validated) {
+      if (findDuplicate(db, teamId, p)) continue;
+      if (findActiveStudentNoConflict(db, p.studentNo, undefined, teamId)) {
+        throw new UserError(`${p.fullName} (${p.studentNo}) başka bir aktif takımda zaten kayıtlı.`);
+      }
+    }
+  }
   let added = 0;
   const skipped: string[] = [];
-  for (const row of rows) {
-    const p = validateMember(row);
+  for (const p of validated) {
     if (findDuplicate(db, teamId, p)) {
       skipped.push(p.fullName);
       continue;

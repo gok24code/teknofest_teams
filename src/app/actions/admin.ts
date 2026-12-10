@@ -12,6 +12,7 @@ import {
   assignTasksIn,
   createAdvisorIn,
   deleteTaskReviewIn,
+  findActiveStudentNoConflict,
   passwordFrom,
   memberFromForm,
   normalizeName,
@@ -155,12 +156,24 @@ export async function updateTeam(_: FormState, fd: FormData): Promise<FormState>
       const w = db.teams.find((x) => x.id === id);
       if (!w) throw new UserError("Takım bulunamadı.");
       assertUniqueTitle(db, title, id);
+      const nextArchived = fd.get("archived") === "on";
+      if (w.archived && !nextArchived) {
+        for (const m of db.members) {
+          if (m.teamId !== w.id || !m.studentNo) continue;
+          const conflict = findActiveStudentNoConflict(db, m.studentNo, m.id, w.id);
+          if (conflict) {
+            throw new UserError(
+              `Bu takım arşivden çıkarılamıyor: ${m.fullName} (${m.studentNo}) şu anda “${conflict.team.title}” takımında aktif kayıtlı.`,
+            );
+          }
+        }
+      }
       w.title = title;
       w.description = str(fd, "description", 500) || undefined;
       w.captainName = str(fd, "captainName", 100) || undefined;
       w.category = str(fd, "category", 120) || undefined;
       w.absenceLimit = int(fd, "absenceLimit", w.absenceLimit, 52);
-      w.archived = fd.get("archived") === "on";
+      w.archived = nextArchived;
     });
   });
 }

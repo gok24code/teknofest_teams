@@ -2,7 +2,7 @@ import "server-only";
 import { promises as fs } from "fs";
 import path from "path";
 import { getJSON, putJSON, PreconditionFailedError } from "./r2";
-import { emptyDatabase, type AdminSession, type Database, type LoginFailure } from "./types";
+import { emptyDatabase, type AdminSession, type Database, type LoginFailure, type PasswordResetChallenge } from "./types";
 
 const MAX_RETRIES = 5;
 
@@ -91,6 +91,15 @@ const FAILURES_KEY = "tts/login-failures.json";
 export const readLoginFailures = async (): Promise<LoginFailure[]> => (await load(FAILURES_KEY, () => [])).data;
 export const mutateLoginFailures = <R>(fn: (f: LoginFailure[]) => R) =>
   mutate<LoginFailure[], R>(FAILURES_KEY, () => [], fn);
+
+/* ---- SMS şifre sıfırlama kodları ---- */
+
+const PASSWORD_RESETS_KEY = "tts/password-resets.json";
+
+export const readPasswordResets = async (): Promise<PasswordResetChallenge[]> =>
+  (await load(PASSWORD_RESETS_KEY, () => [])).data;
+export const mutatePasswordResets = <R>(fn: (c: PasswordResetChallenge[]) => R) =>
+  mutate<PasswordResetChallenge[], R>(PASSWORD_RESETS_KEY, () => [], fn);
 
 export const newId = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
