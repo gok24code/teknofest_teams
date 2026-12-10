@@ -41,7 +41,12 @@ export default async function CaptainLoginPage() {
                 </select>
               </div>
               <div>
-                <label className="label" htmlFor="password">Şifre</label>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="label mb-0" htmlFor="password">Şifre</label>
+                  <Link href="/sifremi-unuttum" className="text-xs font-semibold text-accent-700 hover:underline">
+                    Şifremi unuttum
+                  </Link>
+                </div>
                 <input id="password" name="password" type="password" className="input py-3 text-base" autoComplete="current-password" required maxLength={200} />
               </div>
               <SubmitButton className="btn-accent w-full py-3 text-base" pendingText="Giriş yapılıyor…">Giriş yap</SubmitButton>

@@ -31,7 +31,7 @@ Teknoloji: Next.js (App Router, Server Actions) · Tailwind CSS · Cloudflare R2
 - **Kaptan yetkisi:** Yalnızca kendi takımında haftalık rapor girmek/düzeltmek, üye eklemek/düzenlemek/çıkarmak ve görev atamak/silmek. Rapor silemez, *İzinli* giremez; takım kimliği istemciden değil imzalı oturumdan alınır.
 - **Şifreler:** Danışman, kaptan ve üye şifreleri bcrypt ile saklanır, geri okunamaz; oluşturulurken bir kez gösterilir.
 - **Kaba kuvvet koruması:** Aynı IP'den 15 dk içinde 5 hatalı giriş → 15 dk kilit (admin, danışman, kaptan ve üye girişi ayrı ayrı).
-- **SMS ile şifre sıfırlama:** Üye (`/uye/sifremi-unuttum`) ve danışman (`/danisman/sifremi-unuttum`) hesapları kayıtlı cep telefonlarına gönderilen 6 haneli tek kullanımlık SMS koduyla (5 dk geçerli, en fazla 5 deneme, 60 sn yeniden gönderim aralığı) yeni şifre belirleyebilir; kodlar tuzlu SHA-256 özetiyle saklanır, şifre yenilendiğinde açık oturumlar kapanır.
+- **Şifre sıfırlama talebi:** Üye (`/uye/sifremi-unuttum`), kaptan (`/sifremi-unuttum`) ve danışman (`/danisman/sifremi-unuttum`) giriş ekranlarından, tek tıkla yöneticiye (`ADMIN_WHATSAPP_PHONE`) hazır WhatsApp mesajı gönderilerek şifre sıfırlama talep edilebilir.
 - **Diğer:** HSTS, clickjacking koruması, `nosniff`, `noindex`, kişisel veri içeren sayfalarda `no-store`, CSV'de Excel formül enjeksiyonu koruması.
 
 ## Kurulum
@@ -57,12 +57,9 @@ openssl rand -base64 48   # SESSION_SECRET (isteğe bağlı)
 | `R2_ACCOUNT_ID` | Cloudflare hesap ID'si |
 | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | R2 API token bilgileri |
 | `R2_BUCKET_NAME` | Bucket adı |
-| `NETGSM_USERCODE` | Netgsm abone numarası (SMS şifre sıfırlama için) |
-| `NETGSM_PASSWORD` | Netgsm API alt kullanıcı şifresi |
-| `NETGSM_MSGHEADER` | Netgsm onaylı gönderici başlığı |
+| `ADMIN_WHATSAPP_PHONE` | Yönetici WhatsApp numarası (şifre sıfırlama talepleri için — ör. `05XXXXXXXXX`) |
 
 > Geliştirmede `R2_ACCOUNT_ID` boşsa veri yerel `.data/` klasörüne yazılır. Production'da R2 zorunludur.
-> Geliştirmede `NETGSM_*` değişkenleri boşsa doğrulama kodları gerçek SMS yerine sunucu konsoluna yazdırılır. Production'da Netgsm değişkenleri zorunludur.
 
 ### 3. Çalıştırma
 

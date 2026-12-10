@@ -4,6 +4,7 @@ import { PasswordResetFlow } from "@/components/PasswordResetFlow";
 import { getAdvisor } from "@/lib/auth";
 import { readDb } from "@/lib/db";
 import { advisorLabel } from "@/lib/types";
+import { getAdminWhatsAppPhone } from "@/lib/whatsapp";
 
 export const metadata = { title: "Danışman Şifre Sıfırlama" };
 
@@ -30,6 +31,7 @@ export default async function AdvisorForgotPasswordPage() {
             <PasswordResetFlow
               role="advisor"
               options={advisors}
+              adminWhatsAppPhone={getAdminWhatsAppPhone()}
               loginHref="/danisman/giris"
               title="Danışman Şifre Sıfırlama"
             />

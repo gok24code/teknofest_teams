@@ -2,11 +2,17 @@ import { redirect } from "next/navigation";
 import { LogoMark, OrgFooter } from "@/components/Logo";
 import { PasswordResetFlow } from "@/components/PasswordResetFlow";
 import { getMember } from "@/lib/auth";
+import { readDb } from "@/lib/db";
+import { getAdminWhatsAppPhone } from "@/lib/whatsapp";
 
 export const metadata = { title: "Üye Şifre Sıfırlama" };
 
 export default async function MemberForgotPasswordPage() {
   if (await getMember()) redirect("/uye");
+  const teams = (await readDb()).teams
+    .filter((t) => !t.archived)
+    .sort((a, b) => a.title.localeCompare(b.title, "tr"))
+    .map((t) => ({ id: t.id, label: t.title }));
 
   return (
     <div className="bg-navy-gradient relative flex min-h-dvh flex-col overflow-hidden text-white">
@@ -23,6 +29,8 @@ export default async function MemberForgotPasswordPage() {
           <div className="p-6">
             <PasswordResetFlow
               role="member"
+              options={teams}
+              adminWhatsAppPhone={getAdminWhatsAppPhone()}
               loginHref="/uye/giris"
               title="Üye Şifre Sıfırlama"
             />

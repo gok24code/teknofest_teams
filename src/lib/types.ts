@@ -236,33 +236,7 @@ export interface LoginFailure {
   lockedUntil?: number;
 }
 
-export type PasswordResetRole = "member" | "advisor";
-
-/** SMS ile şifre sıfırlama doğrulama kaydı (sunucuda `tts/password-resets.json` içinde saklanır). */
-export interface PasswordResetChallenge {
-  id: string;
-  role: PasswordResetRole;
-  /** Üye veya danışman id'si. */
-  accountId: string;
-  /** Üye için takım id'si; danışman için tanımsız. */
-  teamId?: string;
-  /** Normalize edilmiş 10 haneli cep telefonu numarası (5XXXXXXXXX). */
-  phone: string;
-  /** Koda ve sıfırlama anahtarına özel rastgele tuz (hex). */
-  salt: string;
-  /** 6 haneli doğrulama kodunun tuzlu SHA-256 özeti (hex); kod doğrulandıktan sonra boşaltılır. */
-  codeHash: string;
-  /** Hatalı kod deneme sayısı. */
-  attempts: number;
-  /** Oluşturulma zamanı (epoch ms). */
-  createdAt: number;
-  /** SMS kodunun son geçerlilik zamanı (epoch ms). */
-  expiresAt: number;
-  /** Kod doğrulandıktan sonra üretilen tek kullanımlık sıfırlama anahtarının tuzlu SHA-256 özeti. */
-  resetTokenHash?: string;
-  /** Doğrulanmış şifre belirleme penceresinin son geçerlilik zamanı (epoch ms). */
-  resetExpiresAt?: number;
-}
+export type PasswordResetRole = "member" | "advisor" | "captain";
 
 export interface SaveSessionInput {
   teamId: string;
