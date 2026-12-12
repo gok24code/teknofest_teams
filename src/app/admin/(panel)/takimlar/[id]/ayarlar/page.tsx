@@ -20,19 +20,19 @@ export default async function AdminTeamSettingsPage({ params }: { params: Promis
           <input type="hidden" name="id" value={team.id} />
           <div>
             <label className="label" htmlFor="title">Takım adı (kaptan girişinde kullanılır)</label>
-            <input id="title" name="title" defaultValue={team.title} className="input" required maxLength={120} />
+            <input id="title" name="title" defaultValue={team.title} className="input" required />
           </div>
           <div>
             <label className="label" htmlFor="captainName">Kaptan adı</label>
-            <input id="captainName" name="captainName" defaultValue={team.captainName} className="input" maxLength={100} />
+            <input id="captainName" name="captainName" defaultValue={team.captainName} className="input" />
           </div>
           <div>
             <label className="label" htmlFor="category">Teknofest yarışma kategorisi</label>
-            <input id="category" name="category" defaultValue={team.category} className="input" maxLength={120} />
+            <input id="category" name="category" defaultValue={team.category} className="input" />
           </div>
           <div>
             <label className="label" htmlFor="description">Açıklama</label>
-            <textarea id="description" name="description" rows={2} defaultValue={team.description} className="input" maxLength={500} />
+            <textarea id="description" name="description" rows={2} defaultValue={team.description} className="input" />
           </div>
           <div>
             <label className="label" htmlFor="absenceLimit">Devamsızlık sınırı (hafta)</label>

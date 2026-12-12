@@ -112,7 +112,6 @@ export default async function MemberProfilePage() {
               type="password"
               autoComplete="current-password"
               required
-              maxLength={200}
               className="input"
             />
           </div>
@@ -125,7 +124,6 @@ export default async function MemberProfilePage() {
               autoComplete="new-password"
               required
               minLength={8}
-              maxLength={200}
               placeholder="En az 8 karakter"
               className="input"
             />
@@ -139,7 +137,6 @@ export default async function MemberProfilePage() {
               autoComplete="new-password"
               required
               minLength={8}
-              maxLength={200}
               placeholder="Yeni şifreyi tekrar girin"
               className="input"
             />

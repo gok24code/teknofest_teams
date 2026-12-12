@@ -99,7 +99,7 @@ const teamBase = (teamId: string) => `/danisman/takim/${encodeURIComponent(teamI
 export async function advisorAddMembers(_: FormState, fd: FormData): Promise<FormState> {
   return run(async (s) => {
     const teamId = str(fd, "teamId");
-    const { rows, errors } = parseMembersJson(str(fd, "members", 500_000));
+    const { rows, errors } = parseMembersJson(str(fd, "members"));
     if (errors.length) throw new UserError(`Üye listesinde hata var — ${errors.slice(0, 5).join(" · ")}`);
     if (!rows.length) throw new UserError("En az bir üye girin.");
     const { added, skipped } = await mutateDb((db) => {
@@ -144,10 +144,10 @@ export async function advisorDeleteMember(fd: FormData): Promise<void> {
 
 export async function advisorAssignTasks(_: FormState, fd: FormData): Promise<FormState> {
   return run(async (s) => {
-    const raw = str(fd, "target", 100);
+    const raw = str(fd, "target");
     const [kind, targetId] = raw.split(":");
     if (!targetId || (kind !== "team" && kind !== "member")) throw new UserError("Görevin atanacağı kişiyi veya takımı seçin.");
-    const input = { title: str(fd, "title", 150), description: str(fd, "description", 1000) };
+    const input = { title: str(fd, "title"), description: str(fd, "description") };
     const count = await mutateDb((db) => {
       const teamId = kind === "team" ? targetId : db.members.find((m) => m.id === targetId)?.teamId;
       ownTeam(db, s, teamId);
@@ -162,7 +162,7 @@ export async function advisorAssignTasks(_: FormState, fd: FormData): Promise<Fo
 export async function advisorUpdateTask(_: FormState, fd: FormData): Promise<FormState> {
   return run(async (s) => {
     const id = str(fd, "id");
-    const input = { title: str(fd, "title", 150), description: str(fd, "description", 1000) };
+    const input = { title: str(fd, "title"), description: str(fd, "description") };
     await mutateDb((db) => {
       const team = ownTeam(db, s, db.tasks.find((t) => t.id === id)?.teamId);
       updateTaskIn(db, id, input, team.id, actorOf(db, s));
@@ -187,7 +187,7 @@ export async function advisorDeleteTask(fd: FormData): Promise<void> {
 export async function advisorSaveTaskReview(_: FormState, fd: FormData): Promise<FormState> {
   return run(async (s) => {
     const taskId = str(fd, "taskId");
-    const comment = str(fd, "comment", 1000);
+    const comment = str(fd, "comment");
     const { created } = await mutateDb((db) => {
       const task = db.tasks.find((t) => t.id === taskId);
       const team = ownTeam(db, s, task?.teamId);

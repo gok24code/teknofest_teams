@@ -6,19 +6,19 @@ export function AdvisorFields({ advisor }: { advisor?: Advisor }) {
     <div className="grid gap-4 sm:grid-cols-2">
       <div>
         <label className="label" htmlFor="advisorTitle">Unvan</label>
-        <input id="advisorTitle" name="advisorTitle" defaultValue={advisor?.title} className="input" placeholder="ör. Dr. Öğr. Üyesi" maxLength={60} />
+        <input id="advisorTitle" name="advisorTitle" defaultValue={advisor?.title} className="input" placeholder="ör. Dr. Öğr. Üyesi" />
       </div>
       <div>
         <label className="label" htmlFor="fullName">Ad soyad *</label>
-        <input id="fullName" name="fullName" defaultValue={advisor?.fullName} className="input" required maxLength={100} />
+        <input id="fullName" name="fullName" defaultValue={advisor?.fullName} className="input" required />
       </div>
       <div>
         <label className="label" htmlFor="email">E-posta</label>
-        <input id="email" name="email" type="email" defaultValue={advisor?.email} className="input" maxLength={120} />
+        <input id="email" name="email" type="email" defaultValue={advisor?.email} className="input" />
       </div>
       <div>
         <label className="label" htmlFor="phone">Telefon</label>
-        <input id="phone" name="phone" type="tel" defaultValue={advisor?.phone} className="input" maxLength={30} />
+        <input id="phone" name="phone" type="tel" defaultValue={advisor?.phone} className="input" />
       </div>
     </div>
   );

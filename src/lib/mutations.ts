@@ -86,12 +86,12 @@ export function saveSessionIn(
   const memberIds = new Set(db.members.filter((p) => p.teamId === team.id).map((p) => p.id));
   if (input.notes && typeof input.notes === "object") {
     for (const [mid, raw] of Object.entries(input.notes)) {
-      const note = typeof raw === "string" ? raw.trim().slice(0, 500) : "";
+      const note = typeof raw === "string" ? raw.trim() : "";
       if (note && memberIds.has(mid)) notes[mid] = note;
     }
   }
 
-  const topic = String(input.topic ?? "").trim().slice(0, 200) || undefined;
+  const topic = String(input.topic ?? "").trim() || undefined;
   if (existing) {
     Object.assign(existing, { week, date: input.date, topic, attendance, notes, takenBy: by, updatedAt: now() });
     return existing.id;
@@ -111,26 +111,26 @@ export interface MemberInput {
   duty?: string;
 }
 
-const clean = (v: string | undefined, max: number) => (v ?? "").trim().slice(0, max) || undefined;
+const clean = (v: string | undefined) => (v ?? "").trim() || undefined;
 
-/** Üye alanlarını doğrular ve kırpar. */
+/** Üye alanlarını doğrular ve temizler. */
 export type ValidMember = Omit<MemberInput, "unit" | "fullName"> & { fullName: string; unit: Unit };
 
 export function validateMember(input: MemberInput): ValidMember {
-  const fullName = (input.fullName ?? "").trim().replace(/\s+/g, " ").slice(0, 100);
+  const fullName = (input.fullName ?? "").trim().replace(/\s+/g, " ");
   if (!fullName) throw new UserError("Ad soyad zorunludur.");
-  const email = clean(input.email, 120);
+  const email = clean(input.email);
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new UserError(`Geçersiz e-posta: ${email}`);
   const unit = input.unit && input.unit.trim() ? input.unit.trim() : "diger";
   if (!isUnit(unit)) throw new UserError(`Geçersiz birim: ${unit}`);
   return {
     fullName,
-    studentNo: clean(input.studentNo, 30),
+    studentNo: clean(input.studentNo),
     email,
-    phone: clean(input.phone, 30),
-    department: clean(input.department, 100),
+    phone: clean(input.phone),
+    department: clean(input.department),
     unit,
-    duty: clean(input.duty, 500),
+    duty: clean(input.duty),
   };
 }
 
@@ -185,13 +185,13 @@ export function findActiveMembersByStudentNo(db: Database, studentNo: string): {
 /** Üye düzenleme formundaki alanları okuyup doğrular. */
 export function memberFromForm(fd: FormData): ValidMember {
   return validateMember({
-    fullName: str(fd, "fullName", 100),
-    studentNo: str(fd, "studentNo", 30),
-    email: str(fd, "email", 120),
-    phone: str(fd, "phone", 30),
-    department: str(fd, "department", 100),
-    unit: str(fd, "unit", 20),
-    duty: str(fd, "duty", 500),
+    fullName: str(fd, "fullName"),
+    studentNo: str(fd, "studentNo"),
+    email: str(fd, "email"),
+    phone: str(fd, "phone"),
+    department: str(fd, "department"),
+    unit: str(fd, "unit"),
+    duty: str(fd, "duty"),
   });
 }
 
@@ -339,7 +339,7 @@ export function generatePassword(length = 10): string {
 
 /** Formdan gelen şifreyi alır; boşsa güçlü bir şifre üretir. */
 export function passwordFrom(fd: FormData, field = "password"): string {
-  const custom = str(fd, field, 200);
+  const custom = str(fd, field);
   if (!custom) return generatePassword();
   if (custom.length < 8) throw new UserError("Şifre en az 8 karakter olmalı (boş bırakırsanız otomatik üretilir).");
   return custom;
@@ -360,8 +360,6 @@ function validateTask(input: TaskInput): { title: string; description?: string }
   const title = String(input.title ?? "").trim();
   const description = String(input.description ?? "").trim();
   if (!title) throw new UserError("Görev başlığı gerekli.");
-  if (title.length > 150) throw new UserError("Görev başlığı en fazla 150 karakter olabilir.");
-  if (description.length > 1000) throw new UserError("Açıklama en fazla 1000 karakter olabilir.");
   return { title, description: description || undefined };
 }
 
@@ -443,9 +441,10 @@ export function removeTaskIn(db: Database, taskId: string, actor?: AuthorityActo
 }
 
 /**
- * Tamamlanmış bir görev için yetkilinin gizli değerlendirme yorumunu ekler veya günceller.
+ * Tamamlanmış bir görev için yetkilinin değerlendirme yorumunu ekler veya günceller.
  * Her yetkili rol (danışman için kendi hesabı) görev başına en fazla 1 yorum tutar.
- * Gizlilik gereği aktivite akışına (`db.activity`) kayıt düşülmez; yalnızca üyeye bildirim gider.
+ * Aktivite akışına (`db.activity`) kayıt düşülmez; yalnızca üyeye bildirim gider.
+ * (Danışman ve yönetim, kaptanın yorumunu salt okunur olarak görüntüleyebilir.)
  */
 export function saveTaskReviewIn(
   db: Database,
@@ -456,7 +455,6 @@ export function saveTaskReviewIn(
   if (!task.done) throw new UserError("Yalnızca tamamlanmış görevlere değerlendirme yorumu yazılabilir.");
   const comment = String(input.comment ?? "").trim();
   if (!comment) throw new UserError("Değerlendirme yorumu boş olamaz.");
-  if (comment.length > 1000) throw new UserError("Değerlendirme yorumu en fazla 1000 karakter olabilir.");
 
   const viewer = viewerOf(input.actor);
   const existing = reviewForViewer(task, viewer);
@@ -536,7 +534,6 @@ export function reportTaskIn(
   const raw = Math.round(Number(input.progress));
   if (!Number.isFinite(raw)) throw new UserError("Geçerli bir yüzde girin.");
   const note = String(input.note ?? "").trim();
-  if (note.length > 500) throw new UserError("Not en fazla 500 karakter olabilir.");
   let progress = Math.min(100, Math.max(0, raw));
   const done = input.done === true || progress === 100;
   if (done) progress = 100;
@@ -562,20 +559,20 @@ export interface AdvisorInput {
 }
 
 export function validateAdvisor(input: AdvisorInput): AdvisorInput {
-  const fullName = (input.fullName ?? "").trim().replace(/\s+/g, " ").slice(0, 100);
+  const fullName = (input.fullName ?? "").trim().replace(/\s+/g, " ");
   if (!fullName) throw new UserError("Danışman adı zorunludur.");
-  const email = clean(input.email, 120);
+  const email = clean(input.email);
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new UserError(`Geçersiz e-posta: ${email}`);
-  return { fullName, title: clean(input.title, 60), email, phone: clean(input.phone, 30) };
+  return { fullName, title: clean(input.title), email, phone: clean(input.phone) };
 }
 
 /** Danışman formundaki alanları okuyup doğrular. */
 export function advisorFromForm(fd: FormData): AdvisorInput {
   return validateAdvisor({
-    fullName: str(fd, "fullName", 100),
-    title: str(fd, "advisorTitle", 60),
-    email: str(fd, "email", 120),
-    phone: str(fd, "phone", 30),
+    fullName: str(fd, "fullName"),
+    title: str(fd, "advisorTitle"),
+    email: str(fd, "email"),
+    phone: str(fd, "phone"),
   });
 }
 
@@ -644,7 +641,7 @@ const MAX_ACTIVITY = 1000;
  */
 export function logActivity(db: Database, entry: Omit<Activity, "id" | "at">) {
   const at = now();
-  db.activity.push({ id: newId(), at, ...entry, text: entry.text.slice(0, 300) });
+  db.activity.push({ id: newId(), at, ...entry, text: entry.text });
   if (db.activity.length > MAX_ACTIVITY) db.activity.splice(0, db.activity.length - MAX_ACTIVITY);
   if (entry.actor === "advisor" && entry.actorId) {
     const a = db.advisors.find((x) => x.id === entry.actorId);
@@ -683,8 +680,8 @@ export function notifyMember(
     actorRole: entry.actor.role,
     actorId: entry.actor.role === "advisor" ? entry.actor.id : undefined,
     actorName: entry.actor.name,
-    title: entry.title.slice(0, 240),
-    detail: entry.detail ? entry.detail.slice(0, 1200) : undefined,
+    title: entry.title,
+    detail: entry.detail || undefined,
     at: now(),
   };
   db.notifications.push(item);

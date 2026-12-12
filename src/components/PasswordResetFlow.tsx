@@ -181,7 +181,6 @@ export function PasswordResetFlow({
                 }}
                 className="input py-3 text-base"
                 required
-                maxLength={100}
               />
             </div>
           )}
@@ -203,7 +202,6 @@ export function PasswordResetFlow({
                 }}
                 className="input py-3 text-base"
                 required
-                maxLength={30}
               />
             </div>
           )}

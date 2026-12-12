@@ -93,9 +93,9 @@ export async function memberUpdateProfile(_: FormState, fd: FormData): Promise<F
 export async function memberChangePassword(_: FormState, fd: FormData): Promise<FormState> {
   const { member, team } = await requireMember();
   try {
-    const currentPassword = str(fd, "currentPassword", 200);
-    const newPassword = str(fd, "newPassword", 200);
-    const confirmPassword = str(fd, "confirmPassword", 200);
+    const currentPassword = str(fd, "currentPassword");
+    const newPassword = str(fd, "newPassword");
+    const confirmPassword = str(fd, "confirmPassword");
 
     if (!currentPassword) throw new UserError("Mevcut şifrenizi girin.");
     if (newPassword.length < 8) throw new UserError("Yeni şifre en az 8 karakter olmalı.");

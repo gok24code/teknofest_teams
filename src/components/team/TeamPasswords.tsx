@@ -13,7 +13,7 @@ export function TeamPasswords({ team, scope }: { team: Team; scope: TeamScope })
         </p>
         <ActionForm action={scope.actions.resetCaptainPassword} resetOnSuccess className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={team.id} />
-          <input name="password" type="text" className="input min-w-0 flex-1" placeholder="Boş → otomatik üret" autoComplete="off" maxLength={200} />
+          <input name="password" type="text" className="input min-w-0 flex-1" placeholder="Boş → otomatik üret" autoComplete="off" />
           <SubmitButton className="btn-navy">Yeni şifre</SubmitButton>
         </ActionForm>
       </div>
@@ -28,7 +28,7 @@ export function TeamPasswords({ team, scope }: { team: Team; scope: TeamScope })
         </p>
         <ActionForm action={scope.actions.resetMemberPassword} resetOnSuccess className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={team.id} />
-          <input name="password" type="text" className="input min-w-0 flex-1" placeholder="Boş → otomatik üret" autoComplete="off" maxLength={200} />
+          <input name="password" type="text" className="input min-w-0 flex-1" placeholder="Boş → otomatik üret" autoComplete="off" />
           <SubmitButton className="btn-navy">{team.memberPasswordHash ? "Yeni şifre" : "Şifre belirle"}</SubmitButton>
         </ActionForm>
       </div>

@@ -30,7 +30,7 @@ export async function captainLogin(_: FormState, fd: FormData): Promise<FormStat
   if (locked) return { error: lockedMessage(locked) };
 
   const teamId = str(fd, "team");
-  const password = str(fd, "password", 200);
+  const password = str(fd, "password");
   const db = await readDb();
   const team = db.teams.find((w) => !w.archived && w.id === teamId);
   const ok = await bcrypt.compare(password, team?.passwordHash ?? DUMMY_HASH);
@@ -54,8 +54,8 @@ export async function memberLogin(_: FormState, fd: FormData): Promise<FormState
   const locked = await lockedMinutes(key);
   if (locked) return { error: lockedMessage(locked) };
 
-  const studentNo = str(fd, "studentNo", 30);
-  const password = str(fd, "password", 200);
+  const studentNo = str(fd, "studentNo");
+  const password = str(fd, "password");
   const db = await readDb();
   const candidates = findActiveMembersByStudentNo(db, studentNo);
 
@@ -98,7 +98,7 @@ export async function advisorLogin(_: FormState, fd: FormData): Promise<FormStat
   if (locked) return { error: lockedMessage(locked) };
 
   const advisorId = str(fd, "advisor");
-  const password = str(fd, "password", 200);
+  const password = str(fd, "password");
   const db = await readDb();
   const advisor = db.advisors.find((a) => a.id === advisorId);
   const ok = await bcrypt.compare(password, advisor?.passwordHash ?? DUMMY_HASH);
@@ -128,7 +128,7 @@ export async function adminLogin(_: FormState, fd: FormData): Promise<FormState>
   const locked = await lockedMinutes(key);
   if (locked) return { error: lockedMessage(locked) };
 
-  if (!checkAdminPassword(str(fd, "password", 500))) {
+  if (!checkAdminPassword(str(fd, "password"))) {
     await recordFailure(key);
     return { error: "Şifre hatalı." };
   }

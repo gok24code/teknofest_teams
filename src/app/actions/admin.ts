@@ -77,14 +77,14 @@ function assertUniqueTitle(db: Database, title: string, exceptId?: string) {
  * Şifre hash'i mutateDb dışında (yavaş işlem) önceden hesaplanır.
  */
 async function advisorChoiceFrom(fd: FormData) {
-  const mode = str(fd, "advisorMode", 20);
+  const mode = str(fd, "advisorMode");
   if (mode === "existing") {
     const existingId = str(fd, "advisorId");
     if (!existingId) throw new UserError("Listeden bir danışman seçin.");
     return { existingId };
   }
   if (mode === "new") {
-    const data = validateAdvisor({ fullName: str(fd, "newAdvisorName", 100), title: str(fd, "newAdvisorTitle", 60) });
+    const data = validateAdvisor({ fullName: str(fd, "newAdvisorName"), title: str(fd, "newAdvisorTitle") });
     const password = passwordFrom(fd, "advisorPassword");
     return { newAdvisor: { data, password, hash: await bcrypt.hash(password, 12) } };
   }
@@ -109,9 +109,9 @@ function resolveAdvisorChoice(db: Database, choice: AdvisorChoice): string | und
  */
 export async function createTeam(_: FormState, fd: FormData): Promise<FormState> {
   return run(async () => {
-    const title = str(fd, "title", 120);
+    const title = str(fd, "title");
     if (!title) throw new UserError("Takım adı zorunludur.");
-    const { rows, errors } = parseMembersJson(str(fd, "members", 500_000));
+    const { rows, errors } = parseMembersJson(str(fd, "members"));
     if (errors.length) throw new UserError(`Üye listesinde hata var — ${errors.slice(0, 5).join(" · ")}`);
 
     const choice = await advisorChoiceFrom(fd);
@@ -125,10 +125,10 @@ export async function createTeam(_: FormState, fd: FormData): Promise<FormState>
       db.teams.push({
         id,
         title,
-        description: str(fd, "description", 500) || undefined,
-        captainName: str(fd, "captainName", 100) || undefined,
+        description: str(fd, "description") || undefined,
+        captainName: str(fd, "captainName") || undefined,
         advisorId,
-        category: str(fd, "category", 120) || undefined,
+        category: str(fd, "category") || undefined,
         passwordHash,
         passwordVersion: 1,
         absenceLimit: int(fd, "absenceLimit", 2, 52),
@@ -150,7 +150,7 @@ export async function createTeam(_: FormState, fd: FormData): Promise<FormState>
 export async function updateTeam(_: FormState, fd: FormData): Promise<FormState> {
   return run(async () => {
     const id = str(fd, "id");
-    const title = str(fd, "title", 120);
+    const title = str(fd, "title");
     if (!title) throw new UserError("Takım adı zorunludur.");
     await mutateDb((db) => {
       const w = db.teams.find((x) => x.id === id);
@@ -169,9 +169,9 @@ export async function updateTeam(_: FormState, fd: FormData): Promise<FormState>
         }
       }
       w.title = title;
-      w.description = str(fd, "description", 500) || undefined;
-      w.captainName = str(fd, "captainName", 100) || undefined;
-      w.category = str(fd, "category", 120) || undefined;
+      w.description = str(fd, "description") || undefined;
+      w.captainName = str(fd, "captainName") || undefined;
+      w.category = str(fd, "category") || undefined;
       w.absenceLimit = int(fd, "absenceLimit", w.absenceLimit, 52);
       w.archived = nextArchived;
     });
@@ -250,7 +250,7 @@ export async function deleteTeam(fd: FormData): Promise<void> {
 export async function addMembersToTeam(_: FormState, fd: FormData): Promise<FormState> {
   return run(async () => {
     const teamId = str(fd, "teamId");
-    const { rows, errors } = parseMembersJson(str(fd, "members", 500_000));
+    const { rows, errors } = parseMembersJson(str(fd, "members"));
     if (errors.length) throw new UserError(`Üye listesinde hata var — ${errors.slice(0, 5).join(" · ")}`);
     if (!rows.length) throw new UserError("En az bir üye girin.");
     const { added, skipped } = await mutateDb((db) => addMembers(db, teamId, rows));
@@ -367,13 +367,13 @@ function parseTarget(raw: string): TaskTarget {
 }
 
 const taskFields = (fd: FormData) => ({
-  title: str(fd, "title", 150),
-  description: str(fd, "description", 1000),
+  title: str(fd, "title"),
+  description: str(fd, "description"),
 });
 
 export async function assignTasks(_: FormState, fd: FormData): Promise<FormState> {
   return run(async () => {
-    const target = parseTarget(str(fd, "target", 100));
+    const target = parseTarget(str(fd, "target"));
     const input = taskFields(fd);
     const count = await mutateDb((db) => assignTasksIn(db, target, input, ADMIN_ACTOR));
     return `Görev ${count} üyeye atandı.`;
@@ -398,7 +398,7 @@ export async function deleteTask(fd: FormData): Promise<void> {
 export async function saveTaskReview(_: FormState, fd: FormData): Promise<FormState> {
   return run(async () => {
     const taskId = str(fd, "taskId");
-    const comment = str(fd, "comment", 1000);
+    const comment = str(fd, "comment");
     const { created } = await mutateDb((db) => saveTaskReviewIn(db, { taskId, comment, actor: ADMIN_ACTOR }));
     return created ? "Değerlendirme yorumu kaydedildi." : "Değerlendirme yorumu güncellendi.";
   });

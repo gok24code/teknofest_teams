@@ -56,15 +56,15 @@ export function AdvisorPicker({
         <div className="grid gap-4 md:grid-cols-3">
           <div>
             <label className="label" htmlFor="newAdvisorTitle">Unvan</label>
-            <input id="newAdvisorTitle" name="newAdvisorTitle" className="input" placeholder="ör. Dr. Öğr. Üyesi" maxLength={60} />
+            <input id="newAdvisorTitle" name="newAdvisorTitle" className="input" placeholder="ör. Dr. Öğr. Üyesi" />
           </div>
           <div>
             <label className="label" htmlFor="newAdvisorName">Ad soyad *</label>
-            <input id="newAdvisorName" name="newAdvisorName" defaultValue={defaultNewName} className="input" required maxLength={100} />
+            <input id="newAdvisorName" name="newAdvisorName" defaultValue={defaultNewName} className="input" required />
           </div>
           <div>
             <label className="label" htmlFor="advisorPassword">Danışman şifresi</label>
-            <input id="advisorPassword" name="advisorPassword" type="text" className="input" placeholder="Boş → otomatik üret" autoComplete="off" maxLength={200} />
+            <input id="advisorPassword" name="advisorPassword" type="text" className="input" placeholder="Boş → otomatik üret" autoComplete="off" />
           </div>
         </div>
       )}

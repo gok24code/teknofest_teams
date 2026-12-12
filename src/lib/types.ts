@@ -73,7 +73,7 @@ export interface Session {
   updatedAt: string;
 }
 
-/** Tamamlanmış bir göreve yetkili (admin, danışman veya kaptan) tarafından yazılan gizli değerlendirme yorumu. */
+/** Tamamlanmış bir göreve yetkili (admin, danışman veya kaptan) tarafından yazılan değerlendirme yorumu. */
 export interface TaskReview {
   id: string;
   /** Yorumu yazan yetkili rolü. */
@@ -101,7 +101,7 @@ export interface Task {
   done: boolean;
   completionNote?: string;
   completedAt?: string;
-  /** Yalnızca tamamlanmış görevlerdeki gizli değerlendirme yorumları (her yetkili rol başına en fazla 1). */
+  /** Yalnızca tamamlanmış görevlerdeki değerlendirme yorumları (her yetkili rol başına en fazla 1; kaptanın yorumunu danışman ve yönetim de görebilir). */
   reviews?: TaskReview[];
   updatedAt: string;
 }
@@ -193,7 +193,7 @@ export type ReviewViewer =
   | { role: "captain" }
   | { role: "advisor"; advisorId: string };
 
-/** Bir yetkiliye yalnızca kendi yazdığı değerlendirme yorumunu döner (diğer yetkililerin yorumları asla dönmez). */
+/** Bir yetkiliye kendi yazdığı değerlendirme yorumunu döner. */
 export function reviewForViewer(task: Pick<Task, "reviews">, viewer: ReviewViewer): TaskReview | undefined {
   if (!task.reviews?.length) return undefined;
   return task.reviews.find((r) =>
@@ -201,6 +201,15 @@ export function reviewForViewer(task: Pick<Task, "reviews">, viewer: ReviewViewe
       ? r.authorRole === "advisor" && r.authorId === viewer.advisorId
       : r.authorRole === viewer.role,
   );
+}
+
+/**
+ * Danışman veya admin görünümünde kaptanın yazdığı değerlendirme yorumunu döner.
+ * Kaptan kendi yorumunu `reviewForViewer` ile gördüğünden burada yalnızca danışman ve admin için döner.
+ */
+export function captainReviewForViewer(task: Pick<Task, "reviews">, viewer: ReviewViewer): TaskReview | undefined {
+  if (viewer.role === "captain" || !task.reviews?.length) return undefined;
+  return task.reviews.find((r) => r.authorRole === "captain");
 }
 
 export interface Database {

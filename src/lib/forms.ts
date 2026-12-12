@@ -7,8 +7,11 @@ export type FormState = {
   secrets?: { label: string; value: string }[];
 } | null;
 
-/** Form alanını kırpılmış ve uzunluğu sınırlanmış şekilde okur. */
-export const str = (fd: FormData, key: string, max = 200) => String(fd.get(key) ?? "").trim().slice(0, max);
+/** Form alanını baş/son boşlukları kırpılmış şekilde okur (isteğe bağlı üst sınır verilebilir). */
+export const str = (fd: FormData, key: string, max?: number) => {
+  const value = String(fd.get(key) ?? "").trim();
+  return max !== undefined ? value.slice(0, max) : value;
+};
 
 export function int(fd: FormData, key: string, fallback: number, max = 1000): number {
   const n = Number.parseInt(str(fd, key), 10);

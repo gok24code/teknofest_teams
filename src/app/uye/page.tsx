@@ -117,10 +117,15 @@ export default async function MemberHome() {
         {open.length === 0 ? (
           <Empty>{tasks.length ? "Bekleyen göreviniz yok. 🎉" : "Size henüz görev atanmadı."}</Empty>
         ) : (
-          <div className="card divide-y divide-navy-100">
+          <div className="card divide-y divide-navy-100 overflow-hidden">
             {open.map((t) => (
-              <div key={`${t.id}:${t.updatedAt}`} id={`gorev-${t.id}`} className="scroll-mt-24">
-                <TaskReporter task={t} assignedLabel={formatDate(t.assignedAt)} report={memberReportTask} />
+              <div key={t.id} id={`gorev-${t.id}`} className="scroll-mt-24">
+                <TaskReporter
+                  task={t}
+                  assignedLabel={formatDate(t.assignedAt)}
+                  report={memberReportTask}
+                  defaultOpen={unreadTaskIds.has(t.id)}
+                />
               </div>
             ))}
           </div>
@@ -139,55 +144,91 @@ export default async function MemberHome() {
               return (
                 <details key={t.id} id={`gorev-${t.id}`} open={hasUnread || undefined} className="group scroll-mt-24 px-4 py-3">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="truncate font-semibold">{t.title}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold break-words">{t.title}</div>
                       <div className="text-xs text-navy-700/60">
                         Atanma: {formatDate(t.assignedAt)}{t.completedAt ? ` · Tamamlanma: ${formatDate(t.completedAt)}` : ""}
                       </div>
                     </div>
-                    {reviews.length > 0 && (
-                      <span className="shrink-0 rounded-full bg-accent-300/40 px-2.5 py-0.5 text-xs font-semibold text-navy-900">
-                        {reviews.length} değerlendirme
-                      </span>
-                    )}
-                  </summary>
-                  <div className="mt-3 space-y-3 text-sm text-navy-700/80">
-                    <div className="space-y-1">
-                      {t.description && <p className="whitespace-pre-line">{t.description}</p>}
-                      <p className="italic text-navy-700/60">{t.completionNote || "Tamamlama notu girilmedi."}</p>
-                    </div>
-
-                    <div className="border-t border-navy-100 pt-3">
-                      <div className="mb-2 text-xs font-bold tracking-wide text-navy-700/70 uppercase">
-                        Değerlendirme yorumları ({reviews.length})
-                      </div>
-                      {reviews.length === 0 ? (
-                        <p className="text-xs italic text-navy-700/50">Henüz değerlendirme yorumu yazılmadı.</p>
-                      ) : (
-                        <ul className="space-y-2">
-                          {reviews.map((r) => {
-                            const name = reviewAuthorName(r);
-                            const edited = r.updatedAt !== r.createdAt;
-                            return (
-                              <li key={r.id} className="rounded-xl border border-navy-100 bg-navy-50/50 p-3">
-                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${ROLE_BADGE[r.authorRole]}`}>
-                                      {REPORT_AUTHOR_LABELS[r.authorRole]}
-                                    </span>
-                                    {name && <span className="font-semibold text-navy-800">{name}</span>}
-                                  </div>
-                                  <span className="text-navy-700/60">
-                                    {formatDateTime(r.updatedAt)}{edited ? " (düzenlendi)" : ""}
-                                  </span>
-                                </div>
-                                <p className="mt-1.5 whitespace-pre-line text-navy-900">{r.comment}</p>
-                              </li>
-                            );
-                          })}
-                        </ul>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {reviews.length > 0 && (
+                        <span className="rounded-full bg-accent-300/40 px-2.5 py-0.5 text-xs font-semibold text-navy-900">
+                          {reviews.length} değerlendirme
+                        </span>
                       )}
+                      <svg
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                        aria-hidden="true"
+                        className="h-4 w-4 shrink-0 text-navy-700/60 transition-transform duration-150 group-open:rotate-180"
+                      >
+                        <path
+                          fillRule="evenodd"
+                          d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
                     </div>
+                  </summary>
+                  <div className="mt-3 space-y-2.5 text-sm text-navy-700/80">
+                    {t.description && (
+                      <details className="overflow-hidden rounded-xl border border-navy-100 bg-navy-50/40" open>
+                        <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-navy-800 hover:bg-navy-50">
+                          Açıklama
+                        </summary>
+                        <p className="border-t border-navy-100 bg-white px-3 py-2.5 whitespace-pre-line break-words text-navy-800">
+                          {t.description}
+                        </p>
+                      </details>
+                    )}
+
+                    <details className="overflow-hidden rounded-xl border border-navy-100 bg-navy-50/40" open>
+                      <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-navy-800 hover:bg-navy-50">
+                        Görev notu ve değerlendirmeler ({reviews.length})
+                      </summary>
+                      <div className="space-y-3 border-t border-navy-100 bg-white px-3 py-2.5">
+                        <div>
+                          <div className="mb-1 text-[11px] font-semibold tracking-wide text-navy-700/60 uppercase">
+                            Tamamlama açıklamam
+                          </div>
+                          <p className="whitespace-pre-line break-words italic text-navy-700/70">
+                            {t.completionNote || "Tamamlama notu girilmedi."}
+                          </p>
+                        </div>
+
+                        <div className="border-t border-navy-100 pt-3">
+                          <div className="mb-2 text-xs font-bold tracking-wide text-navy-700/70 uppercase">
+                            Değerlendirme yorumları ({reviews.length})
+                          </div>
+                          {reviews.length === 0 ? (
+                            <p className="text-xs italic text-navy-700/50">Henüz değerlendirme yorumu yazılmadı.</p>
+                          ) : (
+                            <ul className="space-y-2">
+                              {reviews.map((r) => {
+                                const name = reviewAuthorName(r);
+                                const edited = r.updatedAt !== r.createdAt;
+                                return (
+                                  <li key={r.id} className="rounded-xl border border-navy-100 bg-navy-50/50 p-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${ROLE_BADGE[r.authorRole]}`}>
+                                          {REPORT_AUTHOR_LABELS[r.authorRole]}
+                                        </span>
+                                        {name && <span className="font-semibold text-navy-800">{name}</span>}
+                                      </div>
+                                      <span className="text-navy-700/60">
+                                        {formatDateTime(r.updatedAt)}{edited ? " (düzenlendi)" : ""}
+                                      </span>
+                                    </div>
+                                    <p className="mt-1.5 whitespace-pre-line break-words text-navy-900">{r.comment}</p>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          )}
+                        </div>
+                      </div>
+                    </details>
                   </div>
                 </details>
               );

@@ -87,7 +87,7 @@ export default async function AdvisorPage({ params }: { params: Promise<{ aid: s
             <p className="mb-4 text-sm text-navy-700/60">Yeni şifre belirlendiğinde danışmanın açık oturumları kapanır.</p>
             <ActionForm action={resetAdvisorPassword} resetOnSuccess className="flex flex-wrap gap-2">
               <input type="hidden" name="id" value={advisor.id} />
-              <input name="password" type="text" className="input min-w-0 flex-1" placeholder="Boş → otomatik üret" autoComplete="off" maxLength={200} />
+              <input name="password" type="text" className="input min-w-0 flex-1" placeholder="Boş → otomatik üret" autoComplete="off" />
               <SubmitButton className="btn-navy">Yeni şifre</SubmitButton>
             </ActionForm>
           </div>

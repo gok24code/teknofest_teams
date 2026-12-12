@@ -15,13 +15,13 @@ interface Row {
 
 type Field = Exclude<keyof Row, "key">;
 
-const COLUMNS: { field: Field; label: string; placeholder: string; type?: string; inputMode?: "numeric" | "tel"; max: number; select?: boolean }[] = [
-  { field: "fullName", label: "Ad Soyad *", placeholder: "Ayşe Yılmaz", max: 100 },
-  { field: "studentNo", label: "Öğrenci No", placeholder: "2101001", inputMode: "numeric", max: 30 },
-  { field: "phone", label: "Telefon", placeholder: "0555 111 22 33", type: "tel", inputMode: "tel", max: 30 },
-  { field: "department", label: "Bölüm", placeholder: "Bilgisayar Müh.", max: 100 },
-  { field: "unit", label: "Birim *", placeholder: "", max: 20, select: true },
-  { field: "duty", label: "Uygulama planındaki görevi", placeholder: "ör. Görüntü işleme modülü", max: 500 },
+const COLUMNS: { field: Field; label: string; placeholder: string; type?: string; inputMode?: "numeric" | "tel"; select?: boolean }[] = [
+  { field: "fullName", label: "Ad Soyad *", placeholder: "Ayşe Yılmaz" },
+  { field: "studentNo", label: "Öğrenci No", placeholder: "2101001", inputMode: "numeric" },
+  { field: "phone", label: "Telefon", placeholder: "0555 111 22 33", type: "tel", inputMode: "tel" },
+  { field: "department", label: "Bölüm", placeholder: "Bilgisayar Müh." },
+  { field: "unit", label: "Birim *", placeholder: "", select: true },
+  { field: "duty", label: "Uygulama planındaki görevi", placeholder: "ör. Görüntü işleme modülü" },
 ];
 
 const GRID = "md:grid-cols-[1.3fr_0.8fr_0.9fr_1fr_0.9fr_1.5fr_36px]";
@@ -129,7 +129,7 @@ export function MembersInput({ required = false, initialRows = 3 }: { required?:
         const row = { ...out[i] };
         cells.forEach((value, c) => {
           const col = COLUMNS[startCol + c];
-          if (col) row[col.field] = col.field === "unit" ? toUnit(value) : value.slice(0, col.max);
+          if (col) row[col.field] = col.field === "unit" ? toUnit(value) : value;
         });
         out[i] = row;
         i++;
@@ -188,7 +188,6 @@ export function MembersInput({ required = false, initialRows = 3 }: { required?:
                     data-field={c.field}
                     type={c.type ?? "text"}
                     inputMode={c.inputMode}
-                    maxLength={c.max}
                     autoComplete="off"
                     placeholder={idx === 0 ? c.placeholder : ""}
                     value={r[c.field]}

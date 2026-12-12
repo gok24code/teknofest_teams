@@ -1,19 +1,21 @@
-import { membersOf, pct, taskSummary, tasksOfTeam } from "@/lib/stats";
+import { groupTasks, membersOf, pct, taskSummary, tasksOfTeam } from "@/lib/stats";
 import type { TeamScope } from "@/lib/team-scope";
-import { reviewForViewer, type Database, type Team } from "@/lib/types";
-import { AdminTaskItem, TaskAssignForm } from "../AdminTasks";
+import type { Database, Team } from "@/lib/types";
+import { AdminTaskGroupList, TaskAssignForm } from "../AdminTasks";
 import { Empty, StatCard } from "../ui";
 
-/** Görevler sekmesi: atama formu, bekleyen ve tamamlanan görevler. */
+/** Görevler sekmesi: atama formu, bekleyen ve tamamlanan görevler (aynı ad/açıklamadakiler tek kartta). */
 export function TeamTasks({ db, team, scope }: { db: Database; team: Team; scope: TeamScope }) {
   const members = membersOf(db, team.id);
   const tasks = tasksOfTeam(db, team.id);
   const ts = taskSummary(tasks);
-  const open = tasks.filter((t) => !t.done);
-  const completed = tasks.filter((t) => t.done);
+  const groups = groupTasks(tasks);
+  const openGroups = groups.filter((g) => !g.allDone);
+  const completedGroups = groups.filter((g) => g.allDone);
   const name = new Map(members.map((m) => [m.id, m.fullName]));
   const { updateTask, deleteTask, saveTaskReview, deleteTaskReview } = scope.actions;
-  const owner = (memberId: string) => <span className="font-semibold text-navy-800">{name.get(memberId) ?? "?"}</span>;
+  const memberNameOf = (memberId: string) => name.get(memberId) ?? "?";
+  const captainNameOf = () => team.captainName;
 
   return (
     <div className="space-y-8">
@@ -43,36 +45,37 @@ export function TeamTasks({ db, team, scope }: { db: Database; team: Team; scope
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="card p-5">
-          <h2 className="mb-2 font-bold">Bekleyen ({open.length})</h2>
-          {open.length === 0 ? (
+          <h2 className="mb-3 font-bold">Bekleyen ({openGroups.length})</h2>
+          {openGroups.length === 0 ? (
             <Empty>Bekleyen görev yok.</Empty>
           ) : (
-            <ul className="divide-y divide-navy-100">
-              {open.map((t) => (
-                <AdminTaskItem key={t.id} task={t} owner={owner(t.memberId)} updateTask={updateTask} deleteTask={deleteTask} />
-              ))}
-            </ul>
+            <AdminTaskGroupList
+              groups={openGroups}
+              viewer={scope.viewer}
+              memberNameOf={memberNameOf}
+              captainNameOf={captainNameOf}
+              updateTask={updateTask}
+              deleteTask={deleteTask}
+              saveReview={saveTaskReview}
+              deleteReview={deleteTaskReview}
+            />
           )}
         </section>
         <section className="card p-5">
-          <h2 className="mb-2 font-bold">Tamamlanan ({completed.length})</h2>
-          {completed.length === 0 ? (
+          <h2 className="mb-3 font-bold">Tamamlanan ({completedGroups.length})</h2>
+          {completedGroups.length === 0 ? (
             <Empty>Henüz tamamlanan görev yok.</Empty>
           ) : (
-            <ul className="divide-y divide-navy-100">
-              {completed.map((t) => (
-                <AdminTaskItem
-                  key={t.id}
-                  task={t}
-                  owner={owner(t.memberId)}
-                  updateTask={updateTask}
-                  deleteTask={deleteTask}
-                  myReview={reviewForViewer(t, scope.viewer)}
-                  saveReview={saveTaskReview}
-                  deleteReview={deleteTaskReview}
-                />
-              ))}
-            </ul>
+            <AdminTaskGroupList
+              groups={completedGroups}
+              viewer={scope.viewer}
+              memberNameOf={memberNameOf}
+              captainNameOf={captainNameOf}
+              updateTask={updateTask}
+              deleteTask={deleteTask}
+              saveReview={saveTaskReview}
+              deleteReview={deleteTaskReview}
+            />
           )}
         </section>
       </div>

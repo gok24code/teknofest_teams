@@ -175,6 +175,69 @@ export const tasksOfMember = (db: Database, memberId: string): Task[] =>
 export const tasksOfTeam = (db: Database, teamId: string): Task[] =>
   sortTasks(db.tasks.filter((t) => t.teamId === teamId));
 
+export interface TaskGroup {
+  /** Aynı başlık ve açıklamadaki görevler için kararlı anahtar. */
+  key: string;
+  title: string;
+  description?: string;
+  /** Gruptaki en yeni atama tarihi. */
+  assignedAt: string;
+  /** Tüm üyeler tamamladıysa en son tamamlanma tarihi. */
+  completedAt?: string;
+  /** Gruptaki bireysel görev kayıtları. */
+  tasks: Task[];
+  /** Gruptaki tüm görevler tamamlandı mı? */
+  allDone: boolean;
+  /** Tamamlanan üye sayısı. */
+  doneCount: number;
+  /** Ortalama tamamlanma yüzdesi (0-100). */
+  avgProgress: number;
+}
+
+/** Aynı başlık ve açıklamaya sahip görevleri eşlemek için anahtar üretir. */
+export const taskGroupKey = (t: Pick<Task, "title" | "description">) =>
+  `${t.title.trim()}\0${(t.description ?? "").trim()}`;
+
+/** Aynı isim ve açıklamadaki görevleri tek grupta toplar (sıralamayı korur). */
+export function groupTasks(tasks: Task[]): TaskGroup[] {
+  const map = new Map<string, Task[]>();
+  for (const t of tasks) {
+    const key = taskGroupKey(t);
+    const list = map.get(key);
+    if (list) list.push(t);
+    else map.set(key, [t]);
+  }
+  const groups: TaskGroup[] = [];
+  for (const [key, list] of map) {
+    const first = list[0];
+    let doneCount = 0;
+    let sum = 0;
+    let assignedAt = first.assignedAt;
+    let completedAt: string | undefined;
+    for (const t of list) {
+      sum += t.progress;
+      if (t.done) {
+        doneCount++;
+        if (t.completedAt && (!completedAt || t.completedAt > completedAt)) completedAt = t.completedAt;
+      }
+      if (t.assignedAt > assignedAt) assignedAt = t.assignedAt;
+    }
+    const allDone = doneCount === list.length;
+    groups.push({
+      key,
+      title: first.title.trim(),
+      description: first.description?.trim() || undefined,
+      assignedAt,
+      completedAt: allDone ? completedAt : undefined,
+      tasks: list,
+      allDone,
+      doneCount,
+      avgProgress: Math.round(sum / list.length),
+    });
+  }
+  return groups;
+}
+
 /** Üyenin bildirimlerini en yeniden en eskiye sıralı döner. */
 export const notificationsOfMember = (db: Database, memberId: string): MemberNotification[] =>
   db.notifications

@@ -60,7 +60,7 @@ export default async function AdvisorsPage() {
           <AdvisorFields />
           <div>
             <label className="label" htmlFor="password">Şifre</label>
-            <input id="password" name="password" type="text" className="input max-w-sm" placeholder="Boş bırakın → güçlü şifre üretilir" autoComplete="off" maxLength={200} />
+            <input id="password" name="password" type="text" className="input max-w-sm" placeholder="Boş bırakın → güçlü şifre üretilir" autoComplete="off" />
           </div>
           <div>
             <div className="label">Sorumlu olduğu takımlar</div>

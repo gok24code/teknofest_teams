@@ -25,16 +25,16 @@ export default async function NewTeamPage() {
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <div>
               <label className="label" htmlFor="title">Takım adı *</label>
-              <input id="title" name="title" className="input" placeholder="ör. ISUBÜ Hava Savunma" required maxLength={120} />
+              <input id="title" name="title" className="input" placeholder="ör. ISUBÜ Hava Savunma" required />
               <p className="mt-1 text-xs text-navy-700/60">Kaptan bu adla giriş yapacak; kısa ve net tutun.</p>
             </div>
             <div>
               <label className="label" htmlFor="captainName">Kaptan adı</label>
-              <input id="captainName" name="captainName" className="input" maxLength={100} />
+              <input id="captainName" name="captainName" className="input" />
             </div>
             <div>
               <label className="label" htmlFor="category">Teknofest yarışma kategorisi</label>
-              <input id="category" name="category" className="input" maxLength={120} />
+              <input id="category" name="category" className="input" />
             </div>
             <div>
               <label className="label" htmlFor="absenceLimit">Devamsızlık sınırı (hafta)</label>
@@ -42,11 +42,11 @@ export default async function NewTeamPage() {
             </div>
             <div className="md:col-span-2">
               <label className="label" htmlFor="description">Açıklama</label>
-              <input id="description" name="description" className="input" maxLength={500} />
+              <input id="description" name="description" className="input" />
             </div>
             <div>
               <label className="label" htmlFor="password">Kaptan şifresi</label>
-              <input id="password" name="password" type="text" className="input" placeholder="Boş bırakın → güçlü şifre üretilir" autoComplete="off" maxLength={200} />
+              <input id="password" name="password" type="text" className="input" placeholder="Boş bırakın → güçlü şifre üretilir" autoComplete="off" />
             </div>
           </div>
         </div>

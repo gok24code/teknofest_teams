@@ -27,7 +27,7 @@ export default async function MemberLoginPage() {
             <ActionForm action={memberLogin} className="space-y-4">
               <div>
                 <label className="label" htmlFor="studentNo">Okul numarası</label>
-                <input id="studentNo" name="studentNo" inputMode="numeric" className="input py-3 text-base" autoComplete="username" autoFocus required maxLength={30} />
+                <input id="studentNo" name="studentNo" inputMode="numeric" className="input py-3 text-base" autoComplete="username" autoFocus required />
               </div>
               <div>
                 <div className="mb-1 flex items-center justify-between gap-2">
@@ -36,7 +36,7 @@ export default async function MemberLoginPage() {
                     Şifremi unuttum
                   </Link>
                 </div>
-                <input id="password" name="password" type="password" className="input py-3 text-base" autoComplete="current-password" required maxLength={200} />
+                <input id="password" name="password" type="password" className="input py-3 text-base" autoComplete="current-password" required />
               </div>
               <SubmitButton className="btn-accent w-full py-3 text-base" pendingText="Giriş yapılıyor…">Giriş yap</SubmitButton>
             </ActionForm>

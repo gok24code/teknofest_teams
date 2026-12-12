@@ -115,7 +115,7 @@ export function AttendanceTaker({
         </div>
         <div className="col-span-2 sm:col-span-1">
           <label className="label" htmlFor="topic">Bu haftanın özeti (isteğe bağlı)</label>
-          <input id="topic" className="input" maxLength={200} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="ör. Prototip testleri tamamlandı" />
+          <input id="topic" className="input" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="ör. Prototip testleri tamamlandı" />
         </div>
       </div>
 
@@ -168,7 +168,6 @@ export function AttendanceTaker({
               {s.duty && <div className="mt-1 text-xs text-navy-700/60">Görevi: {s.duty}</div>}
               <input
                 className="input mt-2"
-                maxLength={500}
                 placeholder="Bu hafta ne yaptı? (isteğe bağlı)"
                 aria-label={`${s.fullName} haftalık not`}
                 value={notes[s.id] ?? ""}

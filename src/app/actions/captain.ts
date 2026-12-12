@@ -86,10 +86,10 @@ export async function captainSaveSession(input: Omit<SaveSessionInput, "teamId">
 export async function captainAssignTasks(_: FormState, fd: FormData): Promise<FormState> {
   const { team } = await requireCaptain();
   try {
-    const raw = str(fd, "target", 100);
+    const raw = str(fd, "target");
     const memberId = raw.startsWith("member:") ? raw.slice(7) : "";
     if (raw !== "team" && !memberId) throw new UserError("Görevin atanacağı kişiyi veya takımı seçin.");
-    const input = { title: str(fd, "title", 150), description: str(fd, "description", 1000) };
+    const input = { title: str(fd, "title"), description: str(fd, "description") };
     const count = await mutateDb((db) => {
       const w = assertTeamValid(db, team);
       if (memberId && !db.members.some((m) => m.id === memberId && m.teamId === team.id)) {
@@ -113,7 +113,7 @@ export async function captainUpdateTask(_: FormState, fd: FormData): Promise<For
   const { team } = await requireCaptain();
   try {
     const id = str(fd, "id");
-    const input = { title: str(fd, "title", 150), description: str(fd, "description", 1000) };
+    const input = { title: str(fd, "title"), description: str(fd, "description") };
     await mutateDb((db) => {
       const w = assertTeamValid(db, team);
       updateTaskIn(db, id, input, team.id, captainActor(w));
@@ -144,12 +144,12 @@ export async function captainDeleteTask(fd: FormData): Promise<void> {
   revalidateAll();
 }
 
-/** Kaptanın tamamlanmış göreve gizli değerlendirme yorumu eklemesi/güncellemesi (aktivite kaydı düşülmez). */
+/** Kaptanın tamamlanmış göreve değerlendirme yorumu eklemesi/güncellemesi (aktivite kaydı düşülmez). */
 export async function captainSaveTaskReview(_: FormState, fd: FormData): Promise<FormState> {
   const { team } = await requireCaptain();
   try {
     const taskId = str(fd, "taskId");
-    const comment = str(fd, "comment", 1000);
+    const comment = str(fd, "comment");
     const { created } = await mutateDb((db) => {
       const w = assertTeamValid(db, team);
       return saveTaskReviewIn(db, { taskId, comment, actor: captainActor(w), teamId: w.id });
@@ -180,7 +180,7 @@ export async function captainDeleteTaskReview(fd: FormData): Promise<void> {
 export async function captainAddMembers(_: FormState, fd: FormData): Promise<FormState> {
   const { team } = await requireCaptain();
   try {
-    const { rows, errors } = parseMembersJson(str(fd, "members", 500_000));
+    const { rows, errors } = parseMembersJson(str(fd, "members"));
     if (errors.length) throw new UserError(`Üye listesinde hata var — ${errors.slice(0, 5).join(" · ")}`);
     if (!rows.length) throw new UserError("En az bir üye girin.");
     const { added, skipped } = await mutateDb((db) => {

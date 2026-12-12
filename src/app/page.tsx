@@ -47,7 +47,7 @@ export default async function CaptainLoginPage() {
                     Şifremi unuttum
                   </Link>
                 </div>
-                <input id="password" name="password" type="password" className="input py-3 text-base" autoComplete="current-password" required maxLength={200} />
+                <input id="password" name="password" type="password" className="input py-3 text-base" autoComplete="current-password" required />
               </div>
               <SubmitButton className="btn-accent w-full py-3 text-base" pendingText="Giriş yapılıyor…">Giriş yap</SubmitButton>
             </ActionForm>

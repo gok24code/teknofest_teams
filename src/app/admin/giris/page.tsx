@@ -26,7 +26,7 @@ export default async function AdminLoginPage() {
             <ActionForm action={adminLogin} className="space-y-4">
               <div>
                 <label className="label" htmlFor="password">Yönetici şifresi</label>
-                <input id="password" name="password" type="password" className="input" autoComplete="current-password" required autoFocus maxLength={500} />
+                <input id="password" name="password" type="password" className="input" autoComplete="current-password" required autoFocus />
               </div>
               <SubmitButton className="btn-accent w-full py-2.5" pendingText="Giriş yapılıyor…">Giriş yap</SubmitButton>
             </ActionForm>

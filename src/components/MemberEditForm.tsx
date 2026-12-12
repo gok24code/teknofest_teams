@@ -15,17 +15,16 @@ export function MemberEditForm({
   omitId?: boolean;
 }) {
   const fields = [
-    { name: "fullName", label: "Ad soyad *", value: p.fullName, required: true, max: 100 },
+    { name: "fullName", label: "Ad soyad *", value: p.fullName, required: true },
     {
       name: "studentNo",
       label: requireStudentNo ? "Okul numarası *" : "Öğrenci no",
       value: p.studentNo,
       required: requireStudentNo,
-      max: 30,
     },
-    { name: "email", label: "E-posta", value: p.email, type: "email", max: 120 },
-    { name: "phone", label: "Telefon", value: p.phone, type: "tel", max: 30 },
-    { name: "department", label: "Bölüm", value: p.department, max: 100 },
+    { name: "email", label: "E-posta", value: p.email, type: "email" },
+    { name: "phone", label: "Telefon", value: p.phone, type: "tel" },
+    { name: "department", label: "Bölüm", value: p.department },
   ];
 
   return (
@@ -34,7 +33,7 @@ export function MemberEditForm({
       {fields.map((f) => (
         <div key={f.name}>
           <label className="label" htmlFor={f.name}>{f.label}</label>
-          <input id={f.name} name={f.name} type={f.type ?? "text"} defaultValue={f.value} required={f.required} maxLength={f.max} className="input" />
+          <input id={f.name} name={f.name} type={f.type ?? "text"} defaultValue={f.value} required={f.required} className="input" />
         </div>
       ))}
       <div>
@@ -47,7 +46,7 @@ export function MemberEditForm({
       </div>
       <div className="sm:col-span-2">
         <label className="label" htmlFor="duty">Uygulama planındaki görevi</label>
-        <textarea id="duty" name="duty" rows={3} maxLength={500} defaultValue={p.duty} className="input" />
+        <textarea id="duty" name="duty" rows={3} defaultValue={p.duty} className="input" />
       </div>
       <div className="sm:col-span-2"><SubmitButton>Kaydet</SubmitButton></div>
     </ActionForm>

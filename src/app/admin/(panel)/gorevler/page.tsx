@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { assignTasks, deleteTask, deleteTaskReview, saveTaskReview, updateTask } from "@/app/actions/admin";
-import { AdminTaskItem, TaskAssignForm } from "@/components/AdminTasks";
+import { AdminTaskGroupList, TaskAssignForm } from "@/components/AdminTasks";
 import { Empty, PageHeader, StatCard } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { readDb } from "@/lib/db";
-import { pct, taskSummary } from "@/lib/stats";
-import { reviewForViewer, TASK_STATUS_LABELS, taskStatus, type TaskStatus } from "@/lib/types";
+import { groupTasks, pct, taskSummary } from "@/lib/stats";
+import { TASK_STATUS_LABELS, taskStatus, type TaskStatus } from "@/lib/types";
 
 export const metadata = { title: "Görevler" };
 
@@ -39,6 +39,7 @@ export default async function TasksPage({
   const shown = scoped
     .filter((t) => !durum || taskStatus(t) === durum)
     .sort((a, b) => b.assignedAt.localeCompare(a.assignedAt));
+  const groups = groupTasks(shown);
 
   const chip = (href: string, label: string, on: boolean) => (
     <Link key={label} href={href} className={on ? "btn-accent" : "btn-ghost"}>{label}</Link>
@@ -77,30 +78,20 @@ export default async function TasksPage({
       </div>
 
       <div className="card p-5">
-        {shown.length === 0 ? (
+        {groups.length === 0 ? (
           <Empty>Görev bulunamadı.</Empty>
         ) : (
-          <ul className="divide-y divide-navy-100">
-            {shown.map((t) => {
-              const m = memberById.get(t.memberId);
-              return (
-                <AdminTaskItem
-                  key={t.id}
-                  task={t}
-                  updateTask={updateTask}
-                  deleteTask={deleteTask}
-                  myReview={reviewForViewer(t, { role: "admin" })}
-                  saveReview={saveTaskReview}
-                  deleteReview={deleteTaskReview}
-                  owner={
-                    <>
-                      <span className="font-semibold text-navy-800">{m?.fullName ?? "?"}</span> · {teamById.get(t.teamId)?.title}
-                    </>
-                  }
-                />
-              );
-            })}
-          </ul>
+          <AdminTaskGroupList
+            groups={groups}
+            viewer={{ role: "admin" }}
+            memberNameOf={(id) => memberById.get(id)?.fullName ?? "?"}
+            teamTitleOf={!team ? (id) => teamById.get(id)?.title : undefined}
+            captainNameOf={(id) => teamById.get(id)?.captainName}
+            updateTask={updateTask}
+            deleteTask={deleteTask}
+            saveReview={saveTaskReview}
+            deleteReview={deleteTaskReview}
+          />
         )}
       </div>
     </>

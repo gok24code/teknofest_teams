@@ -1,7 +1,7 @@
-import { formatDate, memberStats, pct, sessionsOf, taskSummary, tasksOfMember } from "@/lib/stats";
+import { formatDate, memberStats, pct, sessionsOf, taskSummary, tasksOfMember, type TaskGroup } from "@/lib/stats";
 import type { TeamScope } from "@/lib/team-scope";
-import { reviewForViewer, UNIT_LABELS, type Database, type Member, type Team } from "@/lib/types";
-import { AdminTaskItem, TaskAssignForm } from "../AdminTasks";
+import { UNIT_LABELS, type Database, type Member, type Team } from "@/lib/types";
+import { AdminTaskGroupList, TaskAssignForm } from "../AdminTasks";
 import { ActionForm, ConfirmForm, SubmitButton } from "../forms";
 import { MemberEditForm } from "../MemberEditForm";
 import { AbsenceBadge, RateBar, StatCard, StatusDot } from "../ui";
@@ -45,19 +45,30 @@ export function MemberDetail({ db, team, member: p, scope }: { db: Database; tea
         {tasks.length === 0 ? (
           <p className="mb-4 text-sm text-navy-700/60">Bu üyeye henüz görev atanmadı.</p>
         ) : (
-          <ul className="mb-4 divide-y divide-navy-100">
-            {tasks.map((t) => (
-              <AdminTaskItem
-                key={t.id}
-                task={t}
-                updateTask={actions.updateTask}
-                deleteTask={actions.deleteTask}
-                myReview={reviewForViewer(t, scope.viewer)}
-                saveReview={actions.saveTaskReview}
-                deleteReview={actions.deleteTaskReview}
-              />
-            ))}
-          </ul>
+          <AdminTaskGroupList
+            groups={tasks.map(
+              (t): TaskGroup => ({
+                key: t.id,
+                title: t.title.trim(),
+                description: t.description?.trim() || undefined,
+                assignedAt: t.assignedAt,
+                completedAt: t.done ? t.completedAt : undefined,
+                tasks: [t],
+                allDone: t.done,
+                doneCount: t.done ? 1 : 0,
+                avgProgress: t.progress,
+              }),
+            )}
+            viewer={scope.viewer}
+            memberNameOf={() => p.fullName}
+            captainNameOf={() => team.captainName}
+            showAssignee={false}
+            updateTask={actions.updateTask}
+            deleteTask={actions.deleteTask}
+            saveReview={actions.saveTaskReview}
+            deleteReview={actions.deleteTaskReview}
+            className="mb-4 space-y-2"
+          />
         )}
         <details>
           <summary className="cursor-pointer text-sm font-semibold text-accent-700">Yeni görev ata</summary>

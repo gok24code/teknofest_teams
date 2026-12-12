@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { captainAssignTasks, captainDeleteTask, captainDeleteTaskReview, captainSaveTaskReview, captainUpdateTask } from "@/app/actions/captain";
-import { AdminTaskItem, TaskAssignForm } from "@/components/AdminTasks";
+import { AdminTaskGroupList, TaskAssignForm } from "@/components/AdminTasks";
 import { Empty, StatCard } from "@/components/ui";
 import { requireCaptain } from "@/lib/auth";
-import { reviewForViewer, UNIT_LABELS } from "@/lib/types";
-import { formatDate, nextWeek, pct, sessionsOf, membersOf, memberStats, taskSummary, tasksOfTeam, teamStats } from "@/lib/stats";
+import { UNIT_LABELS } from "@/lib/types";
+import { formatDate, groupTasks, nextWeek, pct, sessionsOf, membersOf, memberStats, taskSummary, tasksOfTeam, teamStats } from "@/lib/stats";
 
 export default async function CaptainHome() {
   const { team, db } = await requireCaptain();
@@ -13,10 +13,11 @@ export default async function CaptainHome() {
   const stats = teamStats(db, team);
   const tasks = tasksOfTeam(db, team.id);
   const ts = taskSummary(tasks);
-  const open = tasks.filter((t) => !t.done);
-  const completed = tasks.filter((t) => t.done);
+  const groups = groupTasks(tasks);
+  const openGroups = groups.filter((g) => !g.allDone);
+  const completedGroups = groups.filter((g) => g.allDone);
   const names = new Map(students.map((m) => [m.id, m.fullName]));
-  const owner = (memberId: string) => <span className="font-semibold text-navy-800">{names.get(memberId) ?? "?"}</span>;
+  const memberNameOf = (memberId: string) => names.get(memberId) ?? "?";
 
   return (
     <div className="space-y-6">
@@ -49,37 +50,36 @@ export default async function CaptainHome() {
             />
           </div>
         </details>
-        {tasks.length === 0 ? (
+        {groups.length === 0 ? (
           <Empty>Takıma henüz görev atanmadı.</Empty>
         ) : (
-          <div className="space-y-3">
-            {open.length > 0 && (
+          <div className="space-y-4">
+            {openGroups.length > 0 && (
               <div>
-                <h3 className="mb-2 text-sm font-semibold text-navy-700">Bekleyen ({open.length})</h3>
-                <ul className="card divide-y divide-navy-100 px-4">
-                  {open.map((t) => (
-                    <AdminTaskItem key={t.id} task={t} owner={owner(t.memberId)} updateTask={captainUpdateTask} deleteTask={captainDeleteTask} />
-                  ))}
-                </ul>
+                <h3 className="mb-2 text-sm font-semibold text-navy-700">Bekleyen ({openGroups.length})</h3>
+                <AdminTaskGroupList
+                  groups={openGroups}
+                  viewer={{ role: "captain" }}
+                  memberNameOf={memberNameOf}
+                  updateTask={captainUpdateTask}
+                  deleteTask={captainDeleteTask}
+                  saveReview={captainSaveTaskReview}
+                  deleteReview={captainDeleteTaskReview}
+                />
               </div>
             )}
-            {completed.length > 0 && (
+            {completedGroups.length > 0 && (
               <div>
-                <h3 className="mb-2 text-sm font-semibold text-navy-700">Tamamlanan ({completed.length})</h3>
-                <ul className="card divide-y divide-navy-100 px-4">
-                  {completed.map((t) => (
-                    <AdminTaskItem
-                      key={t.id}
-                      task={t}
-                      owner={owner(t.memberId)}
-                      updateTask={captainUpdateTask}
-                      deleteTask={captainDeleteTask}
-                      myReview={reviewForViewer(t, { role: "captain" })}
-                      saveReview={captainSaveTaskReview}
-                      deleteReview={captainDeleteTaskReview}
-                    />
-                  ))}
-                </ul>
+                <h3 className="mb-2 text-sm font-semibold text-navy-700">Tamamlanan ({completedGroups.length})</h3>
+                <AdminTaskGroupList
+                  groups={completedGroups}
+                  viewer={{ role: "captain" }}
+                  memberNameOf={memberNameOf}
+                  updateTask={captainUpdateTask}
+                  deleteTask={captainDeleteTask}
+                  saveReview={captainSaveTaskReview}
+                  deleteReview={captainDeleteTaskReview}
+                />
               </div>
             )}
           </div>
