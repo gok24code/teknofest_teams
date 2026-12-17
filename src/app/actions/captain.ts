@@ -8,14 +8,17 @@ import { str, type FormState } from "@/lib/forms";
 import {
   addMembers,
   assignTasksIn,
+  createAnnouncementIn,
   deleteTaskReviewIn,
   logActivity,
   memberFromForm,
   parseMembersJson,
+  removeAnnouncementIn,
   removeMember,
   removeTaskIn,
   saveSessionIn,
   saveTaskReviewIn,
+  updateAnnouncementIn,
   updateMemberIn,
   updateTaskIn,
   UserError,
@@ -234,4 +237,68 @@ export async function captainDeleteMember(fd: FormData): Promise<void> {
   });
   revalidateAll();
   redirect("/kaptan/uyeler");
+}
+
+/* ------------------------------- Duyurular -------------------------------- */
+
+const announcementFields = (fd: FormData) => ({
+  title: str(fd, "title"),
+  body: str(fd, "body"),
+  pinned: fd.get("pinned") === "on",
+});
+
+/** Kaptan kendi takımı için genel duyuru yayınlar. */
+export async function captainCreateAnnouncement(_: FormState, fd: FormData): Promise<FormState> {
+  const { team } = await requireCaptain();
+  try {
+    const input = announcementFields(fd);
+    await mutateDb((db) => {
+      const w = assertTeamValid(db, team);
+      const created = createAnnouncementIn(db, w.id, input, captainActor(w));
+      log(db, w.id, `Duyuru yayınladı: “${created.title}”`);
+    });
+    revalidateAll();
+    return { ok: "Duyuru yayınlandı." };
+  } catch (err) {
+    if (err instanceof UserError) return { error: err.message };
+    console.error(err);
+    return { error: "Beklenmeyen bir hata oluştu." };
+  }
+}
+
+/** Kaptan yalnızca kendi takımındaki kaptan duyurularını düzenleyebilir. */
+export async function captainUpdateAnnouncement(_: FormState, fd: FormData): Promise<FormState> {
+  const { team } = await requireCaptain();
+  try {
+    const id = str(fd, "id");
+    const input = announcementFields(fd);
+    await mutateDb((db) => {
+      const w = assertTeamValid(db, team);
+      const updated = updateAnnouncementIn(db, id, input, captainActor(w), w.id);
+      log(db, w.id, `Duyuruyu düzenledi: “${updated.title}”`);
+    });
+    revalidateAll();
+    return { ok: "Duyuru güncellendi." };
+  } catch (err) {
+    if (err instanceof UserError) return { error: err.message };
+    console.error(err);
+    return { error: "Beklenmeyen bir hata oluştu." };
+  }
+}
+
+/** Kaptan yalnızca kendi takımındaki kaptan duyurularını silebilir. */
+export async function captainDeleteAnnouncement(fd: FormData): Promise<void> {
+  const { team } = await requireCaptain();
+  const id = str(fd, "id");
+  try {
+    await mutateDb((db) => {
+      const w = db.teams.find((x) => x.id === team.id);
+      if (!w || w.archived || w.passwordVersion !== team.passwordVersion) return;
+      const removed = removeAnnouncementIn(db, id, captainActor(w), w.id);
+      if (removed) log(db, w.id, `Duyuruyu sildi: “${removed.title}”`);
+    });
+  } catch (err) {
+    if (!(err instanceof UserError)) throw err;
+  }
+  revalidateAll();
 }

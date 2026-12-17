@@ -23,6 +23,7 @@ const KIND_BADGE: Record<MemberNotificationKind, string> = {
   review_updated: "bg-sky-50 text-sky-800 ring-1 ring-sky-200",
   review_deleted: "bg-red-50 text-red-700 ring-1 ring-red-200",
   duty_updated: "bg-accent-300/40 text-navy-900",
+  announcement_added: "bg-amber-50 text-amber-900 ring-1 ring-amber-200",
 };
 
 const ROLE_BADGE: Record<ReportAuthor, string> = {
@@ -33,6 +34,7 @@ const ROLE_BADGE: Record<ReportAuthor, string> = {
 
 const TASK_KINDS = new Set<MemberNotificationKind>(["task_assigned", "task_updated", "task_deleted", "duty_updated"]);
 const REVIEW_KINDS = new Set<MemberNotificationKind>(["review_added", "review_updated", "review_deleted"]);
+const ANNOUNCEMENT_KINDS = new Set<MemberNotificationKind>(["announcement_added"]);
 
 export default async function MemberNotificationsPage({
   searchParams,
@@ -44,15 +46,18 @@ export default async function MemberNotificationsPage({
   const all = notificationsOfMember(db, member.id);
   const taskCount = all.filter((n) => TASK_KINDS.has(n.kind)).length;
   const reviewCount = all.filter((n) => REVIEW_KINDS.has(n.kind)).length;
-  const activeFilter = filtre === "gorev" || filtre === "degerlendirme" ? filtre : "";
+  const announcementCount = all.filter((n) => ANNOUNCEMENT_KINDS.has(n.kind)).length;
+  const activeFilter = filtre === "gorev" || filtre === "degerlendirme" || filtre === "duyuru" ? filtre : "";
 
   const shown = all.filter((n) => {
     if (activeFilter === "gorev") return TASK_KINDS.has(n.kind);
     if (activeFilter === "degerlendirme") return REVIEW_KINDS.has(n.kind);
+    if (activeFilter === "duyuru") return ANNOUNCEMENT_KINDS.has(n.kind);
     return true;
   });
 
   const existingTaskIds = new Set(db.tasks.filter((t) => t.memberId === member.id).map((t) => t.id));
+  const existingAnnouncementIds = new Set(db.announcements.filter((a) => a.teamId === team.id).map((a) => a.id));
   const advisorById = new Map(db.advisors.map((a) => [a.id, advisorLabel(a)]));
 
   const actorDisplay = (n: MemberNotification) => {
@@ -82,7 +87,7 @@ export default async function MemberNotificationsPage({
         <div>
           <h1 className="text-xl font-bold text-navy-900">Bildirim ve Denetim Paneli</h1>
           <p className="mt-1 text-sm text-navy-700/70">
-            Görevlerinizde yapılan atamalar, başlık/açıklama güncellemeleri, silme işlemleri ve tamamlanan görev değerlendirmeleri burada listelenir. Okundu olarak işaretlenen bildirimler silinir.
+            Görevlerinizde yapılan atamalar, güncellemeler, değerlendirmeler ve takımınızın yeni genel duyuruları burada listelenir. Okundu olarak işaretlenen bildirimler silinir.
           </p>
         </div>
         {all.length > 0 && (
@@ -96,6 +101,7 @@ export default async function MemberNotificationsPage({
 
       <div className="flex flex-wrap gap-2">
         {chip("", "Tümü", all.length)}
+        {chip("duyuru", "Duyurular", announcementCount)}
         {chip("gorev", "Görev değişiklikleri", taskCount)}
         {chip("degerlendirme", "Değerlendirmeler", reviewCount)}
       </div>
@@ -110,6 +116,7 @@ export default async function MemberNotificationsPage({
         <ul className="card divide-y divide-navy-100">
           {shown.map((n) => {
             const hasTask = Boolean(n.taskId && existingTaskIds.has(n.taskId));
+            const hasAnnouncement = Boolean(n.announcementId && existingAnnouncementIds.has(n.announcementId));
             return (
               <li
                 key={n.id}
@@ -143,6 +150,11 @@ export default async function MemberNotificationsPage({
                     {hasTask && (
                       <Link href={`/uye#gorev-${n.taskId}`} className="font-semibold text-accent-700 hover:underline">
                         Göreve git →
+                      </Link>
+                    )}
+                    {hasAnnouncement && (
+                      <Link href={`/uye/duyurular#duyuru-${n.announcementId}`} className="font-semibold text-accent-700 hover:underline">
+                        Duyuruya git →
                       </Link>
                     )}
                   </div>

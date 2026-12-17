@@ -3,6 +3,8 @@ import { cache } from "react";
 import {
   advisorAddMembers,
   advisorAssignTasks,
+  advisorCreateAnnouncement,
+  advisorDeleteAnnouncement,
   advisorDeleteMember,
   advisorDeleteSession,
   advisorDeleteTask,
@@ -12,6 +14,7 @@ import {
   advisorResetSingleMemberPassword,
   advisorSaveSession,
   advisorSaveTaskReview,
+  advisorUpdateAnnouncement,
   advisorUpdateMember,
   advisorUpdateTask,
 } from "@/app/actions/advisor";
@@ -37,6 +40,9 @@ export const advisorTeamScope = (teamId: string, advisorId: string): TeamScope =
     resetCaptainPassword: advisorResetCaptainPassword,
     resetMemberPassword: advisorResetMemberPassword,
     resetSingleMemberPassword: advisorResetSingleMemberPassword,
+    createAnnouncement: advisorCreateAnnouncement,
+    updateAnnouncement: advisorUpdateAnnouncement,
+    deleteAnnouncement: advisorDeleteAnnouncement,
   },
 });
 

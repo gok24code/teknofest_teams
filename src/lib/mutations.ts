@@ -3,12 +3,14 @@ import { randomInt } from "crypto";
 import { newId, now } from "./db";
 import { str } from "./forms";
 import {
+  canManageAnnouncement,
   isUnit,
   reviewForViewer,
   TASK_STATUS_LABELS,
   taskStatus,
   type Activity,
   type Advisor,
+  type Announcement,
   type AttendanceStatus,
   type Database,
   type Member,
@@ -273,6 +275,7 @@ export function removeTeam(db: Database, teamId: string) {
   db.sessions = db.sessions.filter((s) => s.teamId !== teamId);
   db.tasks = db.tasks.filter((t) => t.teamId !== teamId);
   db.notifications = db.notifications.filter((n) => n.teamId !== teamId);
+  db.announcements = db.announcements.filter((a) => a.teamId !== teamId);
 }
 
 /** Üyeyi ve rapor kayıtlarını siler. */
@@ -665,6 +668,7 @@ export function notifyMember(
     memberId: string;
     teamId: string;
     taskId?: string;
+    announcementId?: string;
     kind: MemberNotificationKind;
     actor: AuthorityActor;
     title: string;
@@ -676,6 +680,7 @@ export function notifyMember(
     memberId: entry.memberId,
     teamId: entry.teamId,
     taskId: entry.taskId,
+    announcementId: entry.announcementId,
     kind: entry.kind,
     actorRole: entry.actor.role,
     actorId: entry.actor.role === "advisor" ? entry.actor.id : undefined,
@@ -705,4 +710,105 @@ export function markNotificationReadIn(db: Database, memberId: string, notificat
 /** Üyenin tüm bildirimlerini okundu sayarak siler. */
 export function markAllNotificationsReadIn(db: Database, memberId: string) {
   db.notifications = db.notifications.filter((x) => x.memberId !== memberId);
+}
+
+/* ------------------------------------------------------------------ */
+/* Takım genel duyuruları                                              */
+/* ------------------------------------------------------------------ */
+
+export interface AnnouncementInput {
+  title: string;
+  body: string;
+  pinned?: boolean;
+}
+
+function validateAnnouncement(input: AnnouncementInput): { title: string; body: string; pinned: boolean } {
+  const title = String(input.title ?? "").trim();
+  const body = String(input.body ?? "").trim();
+  if (!title) throw new UserError("Duyuru başlığı gerekli.");
+  if (title.length > 200) throw new UserError("Duyuru başlığı en fazla 200 karakter olabilir.");
+  if (!body) throw new UserError("Duyuru içeriği gerekli.");
+  if (body.length > 5000) throw new UserError("Duyuru içeriği en fazla 5000 karakter olabilir.");
+  return { title, body, pinned: Boolean(input.pinned) };
+}
+
+/** Takıma yeni bir genel duyuru ekler ve takımın aktif üyelerine bildirim gönderir. */
+export function createAnnouncementIn(
+  db: Database,
+  teamId: string,
+  input: AnnouncementInput,
+  actor: AuthorityActor,
+): Announcement {
+  const team = db.teams.find((t) => t.id === teamId);
+  if (!team) throw new UserError("Takım bulunamadı.");
+  const v = validateAnnouncement(input);
+  const t = now();
+  const item: Announcement = {
+    id: newId(),
+    teamId: team.id,
+    title: v.title,
+    body: v.body,
+    authorRole: actor.role,
+    authorId: actor.role === "advisor" ? actor.id : undefined,
+    authorName: actor.name,
+    pinned: v.pinned || undefined,
+    createdAt: t,
+    updatedAt: t,
+  };
+  db.announcements.push(item);
+
+  if (!team.archived) {
+    const preview = v.body.length > 240 ? `${v.body.slice(0, 240)}…` : v.body;
+    for (const m of db.members) {
+      if (m.teamId !== team.id) continue;
+      notifyMember(db, {
+        memberId: m.id,
+        teamId: team.id,
+        announcementId: item.id,
+        kind: "announcement_added",
+        actor,
+        title: `Yeni duyuru: “${v.title}”`,
+        detail: preview,
+      });
+    }
+  }
+  return item;
+}
+
+/** Mevcut duyuruyu günceller; yetki hiyerarşisini ve (verilirse) takım eşleşmesini doğrular. */
+export function updateAnnouncementIn(
+  db: Database,
+  announcementId: string,
+  input: AnnouncementInput,
+  actor: AuthorityActor,
+  teamId?: string,
+): Announcement {
+  const item = db.announcements.find((a) => a.id === announcementId && (!teamId || a.teamId === teamId));
+  if (!item) throw new UserError("Duyuru bulunamadı.");
+  if (!canManageAnnouncement(item, viewerOf(actor))) {
+    throw new UserError("Bu duyuruyu düzenleme yetkiniz yok.");
+  }
+  const v = validateAnnouncement(input);
+  item.title = v.title;
+  item.body = v.body;
+  item.pinned = v.pinned || undefined;
+  item.updatedAt = now();
+  return item;
+}
+
+/** Mevcut duyuruyu ve ilgili okunmamış duyuru bildirimlerini siler. */
+export function removeAnnouncementIn(
+  db: Database,
+  announcementId: string,
+  actor: AuthorityActor,
+  teamId?: string,
+): Announcement | undefined {
+  const item = db.announcements.find((a) => a.id === announcementId && (!teamId || a.teamId === teamId));
+  if (!item) return undefined;
+  if (!canManageAnnouncement(item, viewerOf(actor))) {
+    throw new UserError("Bu duyuruyu silme yetkiniz yok.");
+  }
+  db.announcements = db.announcements.filter((a) => a.id !== item.id);
+  db.notifications = db.notifications.filter((n) => n.announcementId !== item.id);
+  return item;
 }

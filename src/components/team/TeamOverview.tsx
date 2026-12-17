@@ -30,6 +30,7 @@ export function TeamOverview({ db, team, scope }: { db: Database; team: Team; sc
       <div className="flex flex-wrap gap-2">
         <Link href={`${scope.base}/hafta/yeni`} className="btn-accent">+ {nextWeek(sessions)}. hafta raporu</Link>
         <Link href={`${scope.base}/gorevler`} className="btn-ghost">Görev ata</Link>
+        <Link href={`${scope.base}/duyurular`} className="btn-ghost">Duyuru paylaş</Link>
         <Link href={`${scope.base}/uyeler`} className="btn-ghost">Üye ekle</Link>
       </div>
 

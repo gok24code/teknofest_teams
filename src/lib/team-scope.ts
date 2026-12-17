@@ -34,6 +34,12 @@ export interface TeamActions {
   resetMemberPassword: FormAction;
   /** fd: id (üye) — üyenin kişisel şifresini takımın ortak üye şifresine sıfırlar */
   resetSingleMemberPassword: FormAction;
+  /** fd: teamId, title, body, pinned? */
+  createAnnouncement: FormAction;
+  /** fd: id, title, body, pinned? */
+  updateAnnouncement: FormAction;
+  /** fd: id */
+  deleteAnnouncement: VoidAction;
 }
 
 export interface TeamScope {

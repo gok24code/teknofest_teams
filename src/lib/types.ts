@@ -158,7 +158,8 @@ export type MemberNotificationKind =
   | "review_added"
   | "review_updated"
   | "review_deleted"
-  | "duty_updated";
+  | "duty_updated"
+  | "announcement_added";
 
 export const NOTIFICATION_KIND_LABELS: Record<MemberNotificationKind, string> = {
   task_assigned: "Yeni görev",
@@ -168,6 +169,7 @@ export const NOTIFICATION_KIND_LABELS: Record<MemberNotificationKind, string> = 
   review_updated: "Değerlendirme güncellendi",
   review_deleted: "Değerlendirme kaldırıldı",
   duty_updated: "Görev alanı değişti",
+  announcement_added: "Yeni duyuru",
 };
 
 /** Üyenin kendi denetim ve bildirim panelinde gördüğü değişiklik kaydı (yalnızca ilgili üyeye görünür). */
@@ -176,6 +178,7 @@ export interface MemberNotification {
   memberId: string;
   teamId: string;
   taskId?: string;
+  announcementId?: string;
   kind: MemberNotificationKind;
   actorRole: ReportAuthor;
   actorId?: string;
@@ -185,6 +188,23 @@ export interface MemberNotification {
   at: string;
   /** @deprecated Eski kayıtlardan kalma alan; okunan bildirimler artık silinir. */
   readAt?: string;
+}
+
+/** Bir takıma özel genel duyuru (admin, danışman veya kaptan tarafından yayınlanır; takımın tüm üyeleri görür). */
+export interface Announcement {
+  id: string;
+  teamId: string;
+  title: string;
+  body: string;
+  authorRole: ReportAuthor;
+  /** Danışman için danışman id'si; admin ve kaptan için tanımsız. */
+  authorId?: string;
+  /** Yazarın o anki görünen adı (danışman sonradan silinse bile gösterilebilsin). */
+  authorName?: string;
+  /** Üste sabitlenmiş duyuru mu? */
+  pinned?: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /** Değerlendirme yorumunu görüntüleyen veya yazan yetkili kimliği. */
@@ -212,6 +232,19 @@ export function captainReviewForViewer(task: Pick<Task, "reviews">, viewer: Revi
   return task.reviews.find((r) => r.authorRole === "captain");
 }
 
+/**
+ * Yetkilinin verilen duyuruyu düzenleme/silme yetkisi var mı?
+ * Hiyerarşi: admin tümünü, danışman danışman+kaptan duyurularını, kaptan yalnızca kaptan duyurularını yönetebilir.
+ */
+export function canManageAnnouncement(
+  a: Pick<Announcement, "authorRole">,
+  viewer: ReviewViewer,
+): boolean {
+  if (viewer.role === "admin") return true;
+  if (viewer.role === "advisor") return a.authorRole !== "admin";
+  return a.authorRole === "captain";
+}
+
 export interface Database {
   version: 1;
   members: Member[];
@@ -221,9 +254,20 @@ export interface Database {
   advisors: Advisor[];
   activity: Activity[];
   notifications: MemberNotification[];
+  announcements: Announcement[];
 }
 
-export const emptyDatabase = (): Database => ({ version: 1, members: [], teams: [], sessions: [], tasks: [], advisors: [], activity: [], notifications: [] });
+export const emptyDatabase = (): Database => ({
+  version: 1,
+  members: [],
+  teams: [],
+  sessions: [],
+  tasks: [],
+  advisors: [],
+  activity: [],
+  notifications: [],
+  announcements: [],
+});
 
 /** Danışmanın tam adı, varsa unvanıyla. */
 export const advisorLabel = (a: Pick<Advisor, "fullName" | "title">) => (a.title ? `${a.title} ${a.fullName}` : a.fullName);

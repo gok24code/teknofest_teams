@@ -11,6 +11,7 @@ import {
   advisorFromForm,
   assignTasksIn,
   createAdvisorIn,
+  createAnnouncementIn,
   deleteTaskReviewIn,
   findActiveStudentNoConflict,
   passwordFrom,
@@ -18,6 +19,7 @@ import {
   normalizeName,
   parseMembersJson,
   removeAdvisor,
+  removeAnnouncementIn,
   removeMember,
   removeTaskIn,
   removeTeam,
@@ -28,6 +30,7 @@ import {
   setAdvisorTeams,
   setTeamAdvisor,
   updateAdvisorIn,
+  updateAnnouncementIn,
   updateMemberIn,
   updateTaskIn,
   UserError,
@@ -408,6 +411,37 @@ export async function deleteTaskReview(fd: FormData): Promise<void> {
   await requireAdmin();
   const taskId = str(fd, "taskId");
   await mutateDb((db) => deleteTaskReviewIn(db, { taskId, actor: ADMIN_ACTOR }));
+  revalidateAll();
+}
+
+/* ------------------------------- Duyurular -------------------------------- */
+
+const announcementFields = (fd: FormData) => ({
+  title: str(fd, "title"),
+  body: str(fd, "body"),
+  pinned: fd.get("pinned") === "on",
+});
+
+export async function createAnnouncement(_: FormState, fd: FormData): Promise<FormState> {
+  return run(async () => {
+    const teamId = str(fd, "teamId");
+    await mutateDb((db) => createAnnouncementIn(db, teamId, announcementFields(fd), ADMIN_ACTOR));
+    return "Duyuru yayınlandı.";
+  });
+}
+
+export async function updateAnnouncement(_: FormState, fd: FormData): Promise<FormState> {
+  return run(async () => {
+    const id = str(fd, "id");
+    await mutateDb((db) => updateAnnouncementIn(db, id, announcementFields(fd), ADMIN_ACTOR));
+    return "Duyuru güncellendi.";
+  });
+}
+
+export async function deleteAnnouncement(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const id = str(fd, "id");
+  await mutateDb((db) => removeAnnouncementIn(db, id, ADMIN_ACTOR));
   revalidateAll();
 }
 

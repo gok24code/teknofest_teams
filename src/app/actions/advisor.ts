@@ -9,16 +9,19 @@ import { str, type FormState } from "@/lib/forms";
 import {
   addMembers,
   assignTasksIn,
+  createAnnouncementIn,
   deleteTaskReviewIn,
   logActivity,
   memberFromForm,
   parseMembersJson,
   passwordFrom,
+  removeAnnouncementIn,
   removeMember,
   removeTaskIn,
   resetMemberPersonalPasswordIn,
   saveSessionIn,
   saveTaskReviewIn,
+  updateAnnouncementIn,
   updateMemberIn,
   updateTaskIn,
   UserError,
@@ -298,4 +301,51 @@ export async function advisorResetSingleMemberPassword(_: FormState, fd: FormDat
     });
     return `${m.fullName} için kişisel şifre sıfırlandı; artık takımın ortak üye şifresiyle giriş yapabilir.`;
   });
+}
+
+/* ------------------------------- Duyurular -------------------------------- */
+
+const announcementFields = (fd: FormData) => ({
+  title: str(fd, "title"),
+  body: str(fd, "body"),
+  pinned: fd.get("pinned") === "on",
+});
+
+export async function advisorCreateAnnouncement(_: FormState, fd: FormData): Promise<FormState> {
+  return run(async (s) => {
+    const teamId = str(fd, "teamId");
+    const input = announcementFields(fd);
+    await mutateDb((db) => {
+      const team = ownTeam(db, s, teamId);
+      const created = createAnnouncementIn(db, team.id, input, actorOf(db, s));
+      log(db, s, team.id, `Duyuru yayınladı: “${created.title}”`);
+    });
+    return "Duyuru yayınlandı.";
+  });
+}
+
+export async function advisorUpdateAnnouncement(_: FormState, fd: FormData): Promise<FormState> {
+  return run(async (s) => {
+    const id = str(fd, "id");
+    const input = announcementFields(fd);
+    await mutateDb((db) => {
+      const existing = db.announcements.find((a) => a.id === id);
+      const team = ownTeam(db, s, existing?.teamId);
+      const updated = updateAnnouncementIn(db, id, input, actorOf(db, s), team.id);
+      log(db, s, team.id, `Duyuruyu düzenledi: “${updated.title}”`);
+    });
+    return "Duyuru güncellendi.";
+  });
+}
+
+export async function advisorDeleteAnnouncement(fd: FormData): Promise<void> {
+  const id = str(fd, "id");
+  await runVoid((s) =>
+    mutateDb((db) => {
+      const existing = db.announcements.find((a) => a.id === id);
+      const team = ownTeam(db, s, existing?.teamId);
+      const removed = removeAnnouncementIn(db, id, actorOf(db, s), team.id);
+      if (removed) log(db, s, team.id, `Duyuruyu sildi: “${removed.title}”`);
+    }),
+  );
 }

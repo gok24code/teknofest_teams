@@ -1,10 +1,32 @@
 import Link from "next/link";
-import { captainAssignTasks, captainDeleteTask, captainDeleteTaskReview, captainSaveTaskReview, captainUpdateTask } from "@/app/actions/captain";
+import {
+  captainAssignTasks,
+  captainCreateAnnouncement,
+  captainDeleteAnnouncement,
+  captainDeleteTask,
+  captainDeleteTaskReview,
+  captainSaveTaskReview,
+  captainUpdateAnnouncement,
+  captainUpdateTask,
+} from "@/app/actions/captain";
 import { AdminTaskGroupList, TaskAssignForm } from "@/components/AdminTasks";
+import { AnnouncementForm, AnnouncementList } from "@/components/Announcements";
 import { Empty, StatCard } from "@/components/ui";
 import { requireCaptain } from "@/lib/auth";
 import { UNIT_LABELS } from "@/lib/types";
-import { formatDate, groupTasks, nextWeek, pct, sessionsOf, membersOf, memberStats, taskSummary, tasksOfTeam, teamStats } from "@/lib/stats";
+import {
+  announcementsOfTeam,
+  formatDate,
+  groupTasks,
+  nextWeek,
+  pct,
+  sessionsOf,
+  membersOf,
+  memberStats,
+  taskSummary,
+  tasksOfTeam,
+  teamStats,
+} from "@/lib/stats";
 
 export default async function CaptainHome() {
   const { team, db } = await requireCaptain();
@@ -18,6 +40,7 @@ export default async function CaptainHome() {
   const completedGroups = groups.filter((g) => g.allDone);
   const names = new Map(students.map((m) => [m.id, m.fullName]));
   const memberNameOf = (memberId: string) => names.get(memberId) ?? "?";
+  const announcements = announcementsOfTeam(db, team.id);
 
   return (
     <div className="space-y-6">
@@ -30,6 +53,29 @@ export default async function CaptainHome() {
         <StatCard label="Hafta" value={stats.sessionCount} />
         <StatCard accent label="Katılım" value={pct(stats.rate)} />
       </div>
+
+      <section>
+        <h2 className="mb-3 text-base font-bold text-navy-900">
+          Genel duyurular{announcements.length > 0 ? ` (${announcements.length})` : ""}
+        </h2>
+        <details className="card mb-3 p-4">
+          <summary className="cursor-pointer font-semibold text-accent-700">+ Duyuru yayınla</summary>
+          <p className="mt-1 text-xs text-navy-700/70">
+            Yayınladığınız duyurular takımınızdaki tüm üyelerin duyurular ekranında görünür.
+          </p>
+          <div className="mt-4">
+            <AnnouncementForm action={captainCreateAnnouncement} />
+          </div>
+        </details>
+        <AnnouncementList
+          db={db}
+          team={team}
+          viewer={{ role: "captain" }}
+          updateAction={captainUpdateAnnouncement}
+          deleteAction={captainDeleteAnnouncement}
+          emptyMessage="Takım için henüz genel duyuru paylaşılmadı."
+        />
+      </section>
 
       <section>
         <h2 className="mb-3 text-base font-bold text-navy-900">Takım görevleri</h2>

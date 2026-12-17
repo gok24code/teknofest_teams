@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { memberReportTask } from "@/app/actions/member";
+import { announcementAuthorLabel } from "@/components/Announcements";
 import { TaskReporter } from "@/components/TaskReporter";
 import { AbsenceBadge, Empty, RateBar, StatCard } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
 import {
+  announcementsOfTeam,
   formatDate,
   formatDateTime,
   memberStats,
@@ -12,6 +14,7 @@ import {
   sessionsOf,
   taskSummary,
   tasksOfMember,
+  timeAgo,
 } from "@/lib/stats";
 import { advisorLabel, REPORT_AUTHOR_LABELS, UNIT_LABELS, type ReportAuthor, type TaskReview } from "@/lib/types";
 
@@ -35,6 +38,7 @@ export default async function MemberHome() {
   const notifications = notificationsOfMember(db, member.id);
   const unread = notifications.filter((n) => !n.readAt);
   const unreadTaskIds = new Set(unread.map((n) => n.taskId).filter((id): id is string => Boolean(id)));
+  const announcements = announcementsOfTeam(db, team.id);
   const advisorById = new Map(db.advisors.map((a) => [a.id, advisorLabel(a)]));
 
   const reviewAuthorName = (r: TaskReview) => {
@@ -88,6 +92,40 @@ export default async function MemberHome() {
             )}
           </ul>
         </div>
+      )}
+
+      {announcements.length > 0 && (
+        <section className="card p-4">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-navy-900">Son duyurular ({announcements.length})</h2>
+            <Link href="/uye/duyurular" className="text-xs font-semibold text-accent-700 hover:underline">
+              Tüm duyurular →
+            </Link>
+          </div>
+          <ul className="divide-y divide-navy-100">
+            {announcements.slice(0, 2).map((a) => (
+              <li key={a.id} className="py-2.5 first:pt-0 last:pb-0">
+                <Link href={`/uye/duyurular#duyuru-${a.id}`} className="group block">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {a.pinned && (
+                        <span className="rounded bg-accent-500 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                          Sabitli
+                        </span>
+                      )}
+                      <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${ROLE_BADGE[a.authorRole]}`}>
+                        {announcementAuthorLabel(a, team, advisorById)}
+                      </span>
+                    </div>
+                    <span className="text-navy-700/60">{timeAgo(a.createdAt)}</span>
+                  </div>
+                  <div className="mt-1 font-semibold text-navy-900 group-hover:text-accent-700">{a.title}</div>
+                  <p className="mt-0.5 line-clamp-2 text-xs text-navy-700/75">{a.body}</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

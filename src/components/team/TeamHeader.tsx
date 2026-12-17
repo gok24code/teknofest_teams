@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { membersOf, tasksOfTeam } from "@/lib/stats";
+import { announcementsOfTeam, membersOf, tasksOfTeam } from "@/lib/stats";
 import type { TeamScope } from "@/lib/team-scope";
 import { advisorLabel, type Database, type Team } from "@/lib/types";
 import { TeamTabs, type TeamTab } from "./TeamTabs";
@@ -21,6 +21,7 @@ export function TeamHeader({
 }) {
   const advisor = db.advisors.find((a) => a.id === team.advisorId);
   const openTasks = tasksOfTeam(db, team.id).filter((t) => !t.done).length;
+  const announcementCount = announcementsOfTeam(db, team.id).length;
   const advisorText = advisor ? advisorLabel(advisor) : team.advisorName ? `${team.advisorName} (hesabı yok)` : "atanmadı";
   const meta = [
     `Kaptan: ${team.captainName || "girilmedi"}`,
@@ -32,6 +33,7 @@ export function TeamHeader({
     { path: "", label: "Özet" },
     { path: "/uyeler", label: "Üyeler", count: membersOf(db, team.id).length, also: ["/uye"] },
     { path: "/gorevler", label: "Görevler", count: openTasks },
+    { path: "/duyurular", label: "Duyurular", count: announcementCount || undefined },
     { path: "/yoklama", label: "Yoklama", also: ["/hafta"] },
     scope.role === "admin" ? { path: "/ayarlar", label: "Ayarlar" } : { path: "/sifreler", label: "Şifreler" },
   ];

@@ -6,6 +6,8 @@ import {
   adminDeleteSession,
   adminSaveSession,
   assignTasks,
+  createAnnouncement,
+  deleteAnnouncement,
   deleteMember,
   deleteTask,
   deleteTaskReview,
@@ -13,6 +15,7 @@ import {
   resetSingleMemberPassword,
   resetTeamPassword,
   saveTaskReview,
+  updateAnnouncement,
   updateMember,
   updateTask,
 } from "@/app/actions/admin";
@@ -39,6 +42,9 @@ export const adminTeamScope = (teamId: string): TeamScope => ({
     resetCaptainPassword: resetTeamPassword,
     resetMemberPassword,
     resetSingleMemberPassword,
+    createAnnouncement,
+    updateAnnouncement,
+    deleteAnnouncement,
   },
 });
 

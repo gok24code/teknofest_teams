@@ -1,4 +1,4 @@
-import { UNIT_LABELS, type Database, type Member, type MemberNotification, type Session, type Task, type Team, type Unit } from "./types";
+import { UNIT_LABELS, type Announcement, type Database, type Member, type MemberNotification, type Session, type Task, type Team, type Unit } from "./types";
 
 export interface MemberStats {
   present: number;
@@ -246,6 +246,16 @@ export const notificationsOfMember = (db: Database, memberId: string): MemberNot
 
 export const unreadNotificationCount = (db: Database, memberId: string): number =>
   db.notifications.filter((n) => n.memberId === memberId && !n.readAt).length;
+
+/** Takımın genel duyurularını sıralar: önce sabitlenenler, sonra en yeniden en eskiye. */
+export const announcementsOfTeam = (db: Database, teamId: string): Announcement[] =>
+  db.announcements
+    .filter((a) => a.teamId === teamId)
+    .sort((a, b) =>
+      Boolean(b.pinned) !== Boolean(a.pinned)
+        ? Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
+        : b.createdAt.localeCompare(a.createdAt),
+    );
 
 /* ------------------------------------------------------------------ */
 /* Takım sağlığı ve danışman durumu                                    */
